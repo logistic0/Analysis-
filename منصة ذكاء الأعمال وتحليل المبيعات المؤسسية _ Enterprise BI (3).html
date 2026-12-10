@@ -1,0 +1,2765 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة ذكاء الأعمال وتحليل المبيعات والمخزون المؤسسية | Enterprise BI</title>
+    
+    <!-- الخطوط العربية المؤسسية -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        navy: {
+                            800: '#1e293b',
+                            900: '#0f172a',
+                            950: '#020617',
+                        },
+                        royal: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        },
+                        gold: {
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- مكتبات معالجة البيانات، الرسوم البيانية، والتصدير -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #e2e8f0; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        .enterprise-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.02);
+            transition: box-shadow 0.2s ease, transform 0.2s ease;
+        }
+        .enterprise-card:hover {
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06), 0 8px 10px -6px rgba(15, 23, 42, 0.03);
+        }
+
+        .executive-header-bg {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #1e3a8a 100%);
+        }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background-color: #ffffff !important; }
+            .enterprise-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+            .page-break { page-break-before: always; }
+        }
+
+        .spinner {
+            border: 3px solid rgba(255,255,255,0.2);
+            border-top: 3px solid #fbbf24;
+            border-radius: 50%;
+            width: 22px;
+            height: 22px;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="antialiased selection:bg-royal-600 selection:text-white">
+
+    <!-- نظام الإشعارات الفورية -->
+    <div id="toast-container" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2.5 max-w-md w-full pointer-events-none"></div>
+
+    <!-- نافذة تأكيد مطابقة الأعمدة (Smart Schema Mapper Modal) -->
+    <div id="schema-modal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="executive-header-bg px-6 py-4 text-white flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-gold-500/20 border border-gold-400/40 flex items-center justify-center text-gold-400">
+                        <i class="fa-solid fa-sliders"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base">مطابقة أعمدة البيانات (Data Schema Verification)</h3>
+                        <p class="text-xs text-slate-300" id="schema-modal-subtitle">تأكد من مطابقة أعمدة الشيت لضمان دقة الحسابات بنسبة 100%</p>
+                    </div>
+                </div>
+                <button onclick="closeSchemaModal()" class="text-slate-400 hover:text-white transition"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            
+            <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+                <div class="bg-royal-50 border border-royal-200 rounded-xl p-3 text-xs text-royal-900 flex items-start gap-2.5">
+                    <i class="fa-solid fa-circle-info text-royal-600 mt-0.5 text-sm"></i>
+                    <span>قام المحرك الذكي باكتشاف الأعمدة التالية تلقائياً. يمكنك تعديل أي عمود إذا كان مسماه مختلفاً في نظام شركتك، ثم اضغط <strong>"اعتماد وتشغيل التحليل"</strong>.</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="schema-selectors-grid"></div>
+            </div>
+
+            <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3">
+                <button onclick="closeSchemaModal()" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl transition">إلغاء</button>
+                <button onclick="confirmSchemaMapping()" class="px-5 py-2.5 text-xs font-bold text-white bg-royal-600 hover:bg-royal-700 rounded-xl shadow-md transition flex items-center gap-2">
+                    <i class="fa-solid fa-check-double"></i>
+                    <span>اعتماد وتشغيل التحليل الدقيق</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- الشريط العلوي المؤسسي -->
+    <header class="executive-header-bg text-white sticky top-0 z-40 shadow-md no-print border-b border-slate-800">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3.5">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-royal-500 to-royal-700 flex items-center justify-center text-white shadow-lg border border-royal-400/30">
+                    <i class="fa-solid fa-chart-line text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-black tracking-tight text-white">منصة ذكاء المبيعات والمخزون المؤسسية</h1>
+                        <span class="hidden md:inline-block text-[10px] font-bold uppercase tracking-wider bg-gold-500/20 text-gold-400 border border-gold-500/30 px-2 py-0.5 rounded">Enterprise BI v4.0</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">نظام التحليل التشغيلي، ضبط المخزون والسيولة، المقارنة الزمنية، وتحليل الأصناف</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="loadEnterpriseSample()" class="px-3 py-2 text-xs font-bold text-slate-200 bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl transition flex items-center gap-2">
+                    <i class="fa-solid fa-database text-gold-400"></i>
+                    <span class="hidden md:inline">بيانات تجريبية متكاملة</span>
+                    <span class="md:hidden">عينة</span>
+                </button>
+
+                <button onclick="showUploadCenter()" id="btn-change-files" class="hidden px-3 py-2 text-xs font-bold text-white bg-royal-600 hover:bg-royal-500 rounded-xl transition flex items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-folder-open"></i>
+                    <span class="hidden sm:inline">إدارة الملفات / المقارنة</span>
+                </button>
+
+                <div id="export-toolbar" class="hidden items-center gap-2 border-r border-slate-700 pr-2 sm:pr-3">
+                    <button onclick="exportEnterpriseExcel()" class="px-3 py-2 text-xs font-bold text-emerald-300 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700/60 rounded-xl transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span class="hidden lg:inline">تصدير Excel</span>
+                    </button>
+                    <button onclick="exportEnterprisePDF()" class="px-3 py-2 text-xs font-bold text-rose-300 bg-rose-950/80 hover:bg-rose-900 border border-rose-700/60 rounded-xl transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-pdf"></i>
+                        <span class="hidden lg:inline">تصدير PDF</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- مركز رفع البيانات واختيار وضع التحليل -->
+    <main id="ingestion-center" class="max-w-5xl mx-auto px-4 py-10 sm:py-14">
+        <div class="enterprise-card rounded-3xl overflow-hidden">
+            <div class="executive-header-bg p-8 sm:p-10 text-white text-center relative overflow-hidden">
+                <div class="relative z-10 max-w-2xl mx-auto">
+                    <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-bold text-gold-400 mb-4">
+                        <i class="fa-solid fa-server"></i> معمارية عالية الأداء مصممة للفرق والشركات الكبرى (+50 مستخدم)
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-black mb-3">مركز استيراد ومقارنة بيانات المبيعات</h2>
+                    <p class="text-slate-300 text-xs sm:text-sm leading-relaxed">
+                        اختر وضع التحليل المناسب: ارفع <strong>شيت واحد</strong> للتحليل التشغيلي والمالي الشامل، أو ارفع <strong>شيتين (فترتين مختلفتين)</strong> لعقد مقارنة تفصيلية وقياس نسب النمو والتراجع بدقة متناهية.
+                    </p>
+                </div>
+            </div>
+
+            <div class="p-6 sm:p-10 bg-white">
+                <div class="flex justify-center mb-8">
+                    <div class="inline-flex p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
+                        <button id="mode-single-btn" onclick="setAnalysisMode('SINGLE')" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-white text-navy-900 shadow-sm">
+                            <i class="fa-solid fa-file-invoice text-royal-600"></i>
+                            <span>تحليل شيت واحد (فترة واحدة)</span>
+                        </button>
+                        <button id="mode-compare-btn" onclick="setAnalysisMode('COMPARE')" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 text-slate-600 hover:text-navy-900">
+                            <i class="fa-solid fa-code-compare text-gold-600"></i>
+                            <span>مقارنة فترتين (2 شيت)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="upload-grid" class="grid grid-cols-1 gap-6 max-w-2xl mx-auto">
+                    <div id="slot-period-1" class="border-2 border-dashed border-slate-300 hover:border-royal-500 bg-slate-50/70 hover:bg-royal-50/30 rounded-2xl p-6 text-center transition cursor-pointer relative" onclick="document.getElementById('file-input-1').click()">
+                        <input type="file" id="file-input-1" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleSlotFileSelect(event, 1)">
+                        <div class="w-14 h-14 mx-auto rounded-2xl bg-royal-100 text-royal-700 flex items-center justify-center text-2xl mb-3">
+                            <i class="fa-solid fa-file-excel"></i>
+                        </div>
+                        <span id="slot-1-badge" class="text-[11px] font-bold bg-royal-600 text-white px-2.5 py-0.5 rounded-full">الشيت الأساسي (الفترة الحالية)</span>
+                        <h3 id="slot-1-title" class="text-base font-extrabold text-slate-900 mt-2">اضغط لرفع ملف الإكسيل أو اسحبه هنا</h3>
+                        <p id="slot-1-status" class="text-xs text-slate-500 mt-1">يدعم صيغ Excel (.xlsx, .xls) و CSV بجميع هياكل البيانات</p>
+                    </div>
+
+                    <div id="slot-period-2" class="hidden border-2 border-dashed border-amber-300 hover:border-gold-500 bg-amber-50/40 hover:bg-amber-50/70 rounded-2xl p-6 text-center transition cursor-pointer relative" onclick="document.getElementById('file-input-2').click()">
+                        <input type="file" id="file-input-2" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleSlotFileSelect(event, 2)">
+                        <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-2xl mb-3">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                        </div>
+                        <span class="text-[11px] font-bold bg-gold-600 text-white px-2.5 py-0.5 rounded-full">شيت المقارنة (الفترة السابقة)</span>
+                        <h3 id="slot-2-title" class="text-base font-extrabold text-slate-900 mt-2">اضغط لرفع ملف الفترة السابقة للمقارنة</h3>
+                        <p id="slot-2-status" class="text-xs text-slate-500 mt-1">سيتم حساب نسب النمو والتراجع تلقائياً بين الفترتين</p>
+                    </div>
+                </div>
+
+                <div id="compare-action-box" class="hidden mt-8 text-center">
+                    <button onclick="executeComparisonAnalysis()" class="px-8 py-3.5 bg-gradient-to-r from-navy-900 to-royal-800 hover:from-navy-800 hover:to-royal-700 text-white font-extrabold text-sm rounded-2xl shadow-lg transition inline-flex items-center gap-3">
+                        <i class="fa-solid fa-bolt text-gold-400"></i>
+                        <span>بدء التحليل والمقارنة الشاملة بين الفترتين</span>
+                    </button>
+                </div>
+
+                <div class="mt-10 pt-6 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
+                    <div class="p-3 rounded-xl bg-slate-50">
+                        <i class="fa-solid fa-boxes-packing text-emerald-600 text-lg mb-1"></i>
+                        <h4 class="text-xs font-bold text-slate-800">ضبط المخزون والسيولة 50%</h4>
+                        <p class="text-[11px] text-slate-500 mt-0.5">حساب سرعة الدوران، الفائض، وسقف الشراء اليومي</p>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50">
+                        <i class="fa-solid fa-barcode text-indigo-600 text-lg mb-1"></i>
+                        <h4 class="text-xs font-bold text-slate-800">تحليل الأصناف (SKUs) والراكد</h4>
+                        <p class="text-[11px] text-slate-500 mt-0.5">تحديد المخزون الآمن والأصناف الحرجة والراكدة</p>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50">
+                        <i class="fa-solid fa-layer-group text-royal-600 text-lg mb-1"></i>
+                        <h4 class="text-xs font-bold text-slate-800">فحص شامل لجميع الأعمدة</h4>
+                        <p class="text-[11px] text-slate-500 mt-0.5">معالجة فورية مستقلة داخل متصفح كل موظف</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- لوحة القيادة والتحليل المؤسسي -->
+    <div id="bi-dashboard" class="hidden max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        
+        <!-- شريط التحكم العلوي للبيانات والفلاتر -->
+        <div class="enterprise-card rounded-2xl p-4 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 no-print">
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-navy-900 text-gold-400 flex items-center justify-center text-lg shadow-sm">
+                    <i class="fa-solid fa-building-columns"></i>
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 id="dash-report-title" class="font-black text-navy-900 text-sm sm:text-base">التقرير التحليلي التنفيذي</h2>
+                        <span id="dash-mode-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-royal-100 text-royal-800">تحليل فترة واحدة</span>
+                    </div>
+                    <p id="dash-meta-info" class="text-xs text-slate-500 mt-0.5">جاري العرض...</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 w-full xl:w-auto">
+                <select id="filter-day" onchange="applyDashboardFilters()" class="bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold rounded-xl px-3 py-2 focus:outline-none focus:border-royal-600">
+                    <option value="ALL">جميع الأيام</option>
+                </select>
+                <select id="filter-cashier" onchange="applyDashboardFilters()" class="bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold rounded-xl px-3 py-2 focus:outline-none focus:border-royal-600">
+                    <option value="ALL">جميع الموظفين</option>
+                </select>
+                <select id="filter-channel" onchange="applyDashboardFilters()" class="bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold rounded-xl px-3 py-2 focus:outline-none focus:border-royal-600">
+                    <option value="ALL">جميع قنوات البيع</option>
+                </select>
+                <button onclick="resetDashboardFilters()" class="px-3 py-2 text-xs font-bold text-slate-600 hover:text-navy-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                    <i class="fa-solid fa-rotate-left ml-1"></i> إعادة ضبط
+                </button>
+            </div>
+        </div>
+
+        <!-- المنطقة القابلة للطباعة والتصدير PDF -->
+        <div id="printable-executive-report" class="space-y-6">
+
+            <!-- ترويسة PDF الرسمية -->
+            <div class="hidden print:flex items-center justify-between border-b-2 border-navy-900 pb-4 mb-6">
+                <div>
+                    <h1 class="text-2xl font-black text-navy-900">التقرير التنفيذي لتحليل المبيعات والمخزون والأداء التشغيلي</h1>
+                    <p id="pdf-header-subtitle" class="text-xs text-slate-600 mt-1"></p>
+                </div>
+                <div class="text-left text-xs text-slate-500">
+                    <p class="font-bold text-navy-900">Enterprise Sales & Inventory BI</p>
+                    <p id="pdf-generation-date"></p>
+                </div>
+            </div>
+
+            <!-- 1. بطاقات مؤشرات الأداء الرئيسية -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+                <div class="enterprise-card rounded-2xl p-5 relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs font-bold text-slate-500">إجمالي المبيعات (الصافي)</p>
+                            <h3 id="kpi-sales-val" class="text-2xl font-black text-navy-900 mt-1">0</h3>
+                            <div id="kpi-sales-delta" class="mt-2 text-xs font-bold"></div>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg border border-emerald-100">
+                            <i class="fa-solid fa-sack-dollar"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="enterprise-card rounded-2xl p-5 relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs font-bold text-slate-500">إجمالي الفواتير المحققة</p>
+                            <h3 id="kpi-invoices-val" class="text-2xl font-black text-navy-900 mt-1">0</h3>
+                            <div id="kpi-invoices-delta" class="mt-2 text-xs font-bold"></div>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-royal-50 text-royal-600 flex items-center justify-center text-lg border border-royal-100">
+                            <i class="fa-solid fa-receipt"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="enterprise-card rounded-2xl p-5 relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs font-bold text-slate-500">متوسط قيمة الفاتورة (AOV)</p>
+                            <h3 id="kpi-aov-val" class="text-2xl font-black text-navy-900 mt-1">0</h3>
+                            <div id="kpi-aov-delta" class="mt-2 text-xs font-bold"></div>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-lg border border-purple-100">
+                            <i class="fa-solid fa-basket-shopping"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="enterprise-card rounded-2xl p-5 relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div class="w-full">
+                            <p class="text-xs font-bold text-slate-500 mb-1.5">ذروة القنوات والأصناف</p>
+                            <div class="space-y-1 text-[11px] font-bold">
+                                <div class="flex justify-between items-center bg-indigo-50 text-indigo-900 px-2 py-1 rounded">
+                                    <span><i class="fa-solid fa-utensils ml-1"></i> ذروة الصالة:</span>
+                                    <span id="kpi-peak-dinein">-</span>
+                                </div>
+                                <div class="flex justify-between items-center bg-amber-50 text-amber-900 px-2 py-1 rounded">
+                                    <span><i class="fa-solid fa-motorcycle ml-1"></i> ذروة الدليفري:</span>
+                                    <span id="kpi-peak-delivery">-</span>
+                                </div>
+                                <div class="flex justify-between items-center bg-emerald-50 text-emerald-900 px-2 py-1 rounded">
+                                    <span><i class="fa-solid fa-boxes-stacked ml-1"></i> أعلى أصناف:</span>
+                                    <span id="kpi-peak-items">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1.5 منظومة إدارة المخزون، السيولة النقدية (50%)، وخطط المشتريات (70%) -->
+            <div class="enterprise-card rounded-3xl overflow-hidden border-2 border-emerald-300 shadow-lg">
+                <div class="bg-gradient-to-l from-navy-950 via-navy-900 to-emerald-950 px-6 py-5 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-gold-400 text-2xl">
+                            <i class="fa-solid fa-boxes-packing"></i>
+                        </div>
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="font-black text-base sm:text-lg">محرك ضبط المخزون، السيولة النقدية (50%)، وخطط المشتريات (70%)</h3>
+                                <span class="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2.5 py-0.5 rounded-full">Inventory & Cashflow ERP</span>
+                            </div>
+                            <p class="text-xs text-slate-300 mt-0.5">أدخل قيمة الاستوك الحالي بالمخزن لحساب سرعة الدوران، الفائض الواجب تخفيضه، وسقف المشتريات اليومي بدقة متناهية</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-6 bg-white space-y-6">
+                    <!-- شريط مدخلات المخزون والسيولة التفاعلي -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                        <div>
+                            <label class="block text-xs font-black text-navy-900 mb-1.5">
+                                <i class="fa-solid fa-warehouse text-emerald-600 ml-1"></i> قيمة الاستوك الحالي بالمخزن (ج.م)
+                            </label>
+                            <input type="number" id="input-current-stock" value="250000" min="0" step="1000" oninput="recalculateInventoryAndPlans()"
+                                class="w-full bg-white border-2 border-emerald-400 rounded-xl px-3.5 py-2 text-sm font-black text-navy-900 focus:outline-none focus:border-royal-600">
+                            <span class="text-[10px] text-slate-500 mt-1 block">اكتب قيمة بضاعة المخزن الفعلية الآن</span>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-black text-navy-900 mb-1.5">
+                                <i class="fa-solid fa-cart-flatbed text-royal-600 ml-1"></i> سقف المشتريات من البيع (%)
+                            </label>
+                            <input type="number" id="input-cogs-ratio" value="70" min="10" max="95" step="1" oninput="recalculateInventoryAndPlans()"
+                                class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-black text-royal-800 focus:outline-none focus:border-royal-600">
+                            <span class="text-[10px] text-slate-500 mt-1 block">المعيار المحدد: 70% مشتريات (30% هامش ربح)</span>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-black text-navy-900 mb-1.5">
+                                <i class="fa-solid fa-vault text-gold-600 ml-1"></i> السيولة النقدية المستهدفة (%)
+                            </label>
+                            <input type="number" id="input-liquidity-target" value="50" min="5" max="90" step="1" oninput="recalculateInventoryAndPlans()"
+                                class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-black text-amber-700 focus:outline-none focus:border-royal-600">
+                            <span class="text-[10px] text-slate-500 mt-1 block">المعيار المحدد: 50% سيولة محتجزة هذا الشهر</span>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-black text-navy-900 mb-1.5">
+                                <i class="fa-solid fa-calendar-day text-purple-600 ml-1"></i> أيام تغطية المخزون الآمنة (يوم)
+                            </label>
+                            <input type="number" id="input-target-doh" value="10" min="1" max="60" step="1" oninput="recalculateInventoryAndPlans()"
+                                class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-black text-purple-800 focus:outline-none focus:border-royal-600">
+                            <span class="text-[10px] text-slate-500 mt-1 block">المعيار المثالي: 7 إلى 14 يوم عمل</span>
+                        </div>
+                    </div>
+
+                    <!-- بطاقات مؤشرات الأداء المالية والمخزنية الدقيقة -->
+                    <div id="inventory-kpis-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5"></div>
+
+                    <!-- قسم اختيار الخطط الاستراتيجية المتعددة -->
+                    <div class="pt-2 border-t border-slate-200">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                            <div>
+                                <h4 class="font-black text-navy-900 text-sm sm:text-base flex items-center gap-2">
+                                    <i class="fa-solid fa-chess-knight text-gold-600"></i>
+                                    اختر الخطة التشغيلية والمالية المناسبة لشركتك هذا الشهر (4 خطط متكاملة):
+                                </h4>
+                                <p class="text-xs text-slate-500">اضغط على أي خطة لتفعيلها وعرض جدول التنفيذ اليومي والأرقام الدقيقة الخاصة بها</p>
+                            </div>
+                            <span id="active-plan-badge" class="text-xs font-extrabold bg-navy-900 text-gold-400 px-3 py-1 rounded-lg">الخطة النشطة: خطة السيولة 50% وضبط الفائض</span>
+                        </div>
+
+                        <div id="strategic-plans-cards" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-5"></div>
+
+                        <!-- لوحة التنفيذ التفصيلية للخطة المختارة -->
+                        <div id="selected-plan-execution-panel" class="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 border border-slate-700 shadow-inner"></div>
+                    </div>
+
+                    <!-- خارطة طريق تحسين المبيعات وزيادة الإيرادات -->
+                    <div class="bg-gradient-to-l from-royal-50 to-indigo-50/60 border border-royal-200 rounded-2xl p-5">
+                        <h4 class="font-black text-navy-900 text-sm sm:text-base mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-rocket text-royal-600"></i>
+                            ماذا تحتاج لتحسين المبيعات ورفع الأرباح أكثر؟ (توصيات مبنية على أرقامك الفعلية)
+                        </h4>
+                        <div id="sales-growth-levers-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1.8 محرك تحليل الأصناف والمخزون الآمن والراكد (SKU Inventory, Safety Stock & Dead Stock Analyzer) -->
+            <div class="enterprise-card rounded-3xl overflow-hidden border-2 border-indigo-300 shadow-lg page-break">
+                <div class="bg-gradient-to-l from-navy-950 via-indigo-950 to-royal-900 px-6 py-5 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-gold-400 text-2xl">
+                            <i class="fa-solid fa-barcode"></i>
+                        </div>
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="font-black text-base sm:text-lg">محلل الأصناف (SKUs): المخزون الآمن، الاستوك الزائد، والأصناف الراكدة</h3>
+                                <span class="text-[10px] font-bold bg-indigo-500/25 text-indigo-200 border border-indigo-400/30 px-2.5 py-0.5 rounded-full">SKU Supply Chain AI</span>
+                            </div>
+                            <p class="text-xs text-slate-300 mt-0.5">ارفع شيت الأصناف (اسم الصنف، الرصيد الحالي، الكمية المباعة / معدل البيع، التكلفة) لتحديد الأصناف الحرجة والراكدة فوراً</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 no-print">
+                        <input type="file" id="sku-file-input" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleSkuSheetUpload(event)">
+                        <button onclick="document.getElementById('sku-file-input').click()" class="px-4 py-2.5 bg-gold-500 hover:bg-gold-400 text-navy-950 font-black text-xs rounded-xl shadow-md transition flex items-center gap-2">
+                            <i class="fa-solid fa-file-arrow-up"></i>
+                            <span>رفع شيت الأصناف والمخزون</span>
+                        </button>
+                        <button onclick="loadSampleSkuData()" class="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs rounded-xl transition flex items-center gap-2">
+                            <i class="fa-solid fa-flask text-gold-400"></i>
+                            <span>تجربة بعينة أصناف</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="p-6 bg-white space-y-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 border border-slate-200 rounded-2xl p-4 no-print">
+                        <div>
+                            <label class="block text-xs font-black text-navy-900 mb-1">
+                                <i class="fa-solid fa-calendar-week text-indigo-600 ml-1"></i> عدد أيام فترة البيع بالشيت (يوم)
+                            </label>
+                            <input type="number" id="sku-period-days" value="30" min="1" max="365" oninput="reanalyzeSkuInventory()"
+                                class="w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-black text-navy-900">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-black text-navy-900 mb-1">
+                                <i class="fa-solid fa-shield-heart text-emerald-600 ml-1"></i> أيام المخزون الآمن المطلوبة (Safety Days)
+                            </label>
+                            <input type="number" id="sku-safety-days" value="7" min="1" max="60" oninput="reanalyzeSkuInventory()"
+                                class="w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-black text-emerald-800">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-black text-navy-900 mb-1">
+                                <i class="fa-solid fa-hourglass-end text-amber-600 ml-1"></i> حد اعتبار الاستوك زائد (أيام تغطية)
+                            </label>
+                            <input type="number" id="sku-overstock-days" value="30" min="7" max="180" oninput="reanalyzeSkuInventory()"
+                                class="w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-black text-amber-800">
+                        </div>
+                    </div>
+
+                    <div id="sku-empty-state" class="border-2 border-dashed border-slate-200 rounded-2xl p-8 text-center bg-slate-50/50">
+                        <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl mb-3">
+                            <i class="fa-solid fa-boxes-stacked"></i>
+                        </div>
+                        <h4 class="font-black text-navy-900 text-sm">لم يتم رفع شيت الأصناف ومعدلات البيع بعد</h4>
+                        <p class="text-xs text-slate-500 max-w-xl mx-auto mt-1 leading-relaxed">
+                            اضغط على <strong>"رفع شيت الأصناف والمخزون"</strong> بالأعلى لرفع ملف Excel يحتوي على (اسم الصنف، الرصيد الحالي بالمخزن، الكمية المباعة أو معدل البيع، وسعر التكلفة) — أو اضغط <strong>"تجربة بعينة أصناف"</strong> لمعاينة التقرير فوراً.
+                        </p>
+                    </div>
+
+                    <div id="sku-analysis-content" class="hidden space-y-5">
+                        <div id="sku-summary-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-100 p-3 rounded-2xl no-print">
+                            <div class="flex flex-wrap items-center gap-2" id="sku-filter-tabs">
+                                <button onclick="setSkuStatusFilter('ALL')" data-filter="ALL" class="sku-tab-btn px-3 py-1.5 rounded-xl text-xs font-black bg-navy-900 text-white">الكل</button>
+                                <button onclick="setSkuStatusFilter('CRITICAL')" data-filter="CRITICAL" class="sku-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-rose-700 border border-rose-200">🔴 أصناف حرجة (تحتاج شراء)</button>
+                                <button onclick="setSkuStatusFilter('OVERSTOCK')" data-filter="OVERSTOCK" class="sku-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-amber-800 border border-amber-200">🟡 استوك زيادة</button>
+                                <button onclick="setSkuStatusFilter('DEAD')" data-filter="DEAD" class="sku-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-300">⚫ أصناف راكدة (بلا حركة)</button>
+                                <button onclick="setSkuStatusFilter('OPTIMAL')" data-filter="OPTIMAL" class="sku-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-emerald-700 border border-emerald-200">🟢 مخزون آمن ومتوازن</button>
+                            </div>
+                            <input type="text" id="sku-search-input" onkeyup="renderSkuTable()" placeholder="بحث باسم الصنف أو الكود..." class="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-navy-900 focus:outline-none focus:border-royal-600">
+                        </div>
+
+                        <div class="overflow-x-auto max-h-[480px] border border-slate-200 rounded-2xl">
+                            <table class="w-full text-right border-collapse">
+                                <thead class="sticky top-0 bg-slate-100 z-10">
+                                    <tr class="border-b border-slate-200 text-xs font-extrabold text-slate-700">
+                                        <th class="py-3 px-4">الصنف</th>
+                                        <th class="py-3 px-4">الرصيد الحالي</th>
+                                        <th class="py-3 px-4">الكمية المباعة</th>
+                                        <th class="py-3 px-4">معدل البيع اليومي</th>
+                                        <th class="py-3 px-4">يكفي لـ (يوم)</th>
+                                        <th class="py-3 px-4">المخزون الآمن</th>
+                                        <th class="py-3 px-4">الفائض / العجز</th>
+                                        <th class="py-3 px-4">قيمة المخزون</th>
+                                        <th class="py-3 px-4">الحالة والتوصية التنفيذية</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sku-analysis-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. قسم المقارنة التنفيذية بين الفترتين -->
+            <div id="comparison-section" class="hidden enterprise-card rounded-2xl overflow-hidden border-2 border-royal-200">
+                <div class="bg-gradient-to-l from-navy-900 to-royal-900 px-6 py-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-scale-balanced text-gold-400 text-xl"></i>
+                        <div>
+                            <h3 class="font-extrabold text-base">تقرير المقارنة الزمنية ومعدلات النمو والتشخيص الإداري (Period-over-Period Growth & Diagnostic)</h3>
+                            <p class="text-xs text-slate-300" id="comparison-periods-label">مقارنة الفترة الحالية مقابل الفترة السابقة</p>
+                        </div>
+                    </div>
+                    <span class="text-xs font-bold bg-white/10 px-3 py-1 rounded-lg border border-white/15">مؤشر النمو والاهتمام</span>
+                </div>
+
+                <div class="p-6 space-y-6">
+                    <div id="comparison-diagnostic-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+                    <div>
+                        <h4 class="text-xs sm:text-sm font-black text-navy-900 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-column text-royal-600"></i>
+                            مقارنة المؤشرات المالية، القنوات، ومعدلات النمو التفصيلية
+                        </h4>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-right border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-100 border-y border-slate-200 text-xs font-extrabold text-slate-700">
+                                        <th class="py-3 px-4">مؤشر الأداء / القناة</th>
+                                        <th class="py-3 px-4 text-royal-800" id="comp-col-p1">الفترة الحالية</th>
+                                        <th class="py-3 px-4 text-slate-600" id="comp-col-p2">الفترة السابقة</th>
+                                        <th class="py-3 px-4">الفارق المطلق</th>
+                                        <th class="py-3 px-4">معدل النمو %</th>
+                                        <th class="py-3 px-4">الأولوية والاهتمام</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="comparison-table-body" class="divide-y divide-slate-200 text-xs sm:text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-200">
+                        <h4 class="text-xs sm:text-sm font-black text-navy-900 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-users-gear text-emerald-600"></i>
+                            مقارنة أداء ومعدل نمو كل موظف بين الفترتين
+                        </h4>
+                        <div class="overflow-x-auto max-h-80">
+                            <table class="w-full text-right border-collapse">
+                                <thead class="sticky top-0 bg-slate-100 z-10">
+                                    <tr class="border-y border-slate-200 text-xs font-extrabold text-slate-700">
+                                        <th class="py-2.5 px-4">الموظف</th>
+                                        <th class="py-2.5 px-4 text-royal-800">مبيعات الحالية</th>
+                                        <th class="py-2.5 px-4 text-slate-600">مبيعات السابقة</th>
+                                        <th class="py-2.5 px-4">فواتير (حالية / سابقة)</th>
+                                        <th class="py-2.5 px-4">معدل النمو %</th>
+                                        <th class="py-2.5 px-4">التشخيص الإداري</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="comparison-cashiers-body" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. مستشار الذكاء الاصطناعي لجدولة الموظفين والتشغيل -->
+            <div class="executive-header-bg rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-5 mb-6">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-gold-500/20 border border-gold-400/40 flex items-center justify-center text-gold-400 text-2xl">
+                            <i class="fa-solid fa-brain"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-lg sm:text-xl font-black flex items-center gap-2">
+                                التوصيات الاستراتيجية وجدولة القوى العاملة (AI Workforce Planner)
+                            </h2>
+                            <p class="text-xs text-slate-300 mt-0.5">تحليل خوارزمي لأوقات الذروة وتوزيع الشيفتات لتعظيم الربحية وتقليل الهدر</p>
+                        </div>
+                    </div>
+                    <button onclick="runExecutiveAIAnalysis()" class="no-print px-4 py-2 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-xs font-bold transition flex items-center gap-2 self-start md:self-auto">
+                        <i class="fa-solid fa-wand-magic-sparkles text-gold-400"></i>
+                        <span>إعادة توليد التوصيات</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-4 space-y-3" id="workforce-cards"></div>
+                    <div class="lg:col-span-8 bg-white/5 border border-white/10 rounded-2xl p-5 sm:p-6">
+                        <div id="ai-spinner-box" class="hidden flex items-center justify-center gap-3 py-10 text-gold-300">
+                            <div class="spinner"></div>
+                            <span class="text-sm font-bold">جاري استنباط خطة التشغيل والجدولة عبر الذكاء الاصطناعي...</span>
+                        </div>
+                        <div id="ai-strategic-output" class="text-sm text-slate-200 leading-relaxed space-y-3"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. الرسوم البيانية التحليلية -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="enterprise-card rounded-2xl p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="font-extrabold text-navy-900 text-base" id="chart-hourly-title">تحليل التدفق الساعي حسب قناة البيع</h3>
+                            <p class="text-xs text-slate-500" id="chart-hourly-sub">مقارنة مبيعات الصالة والدليفري والتيك أواي على مدار ساعات العمل</p>
+                        </div>
+                        <span class="text-xs font-bold text-royal-700 bg-royal-50 px-2.5 py-1 rounded-lg border border-royal-100">توزيع الساعات</span>
+                    </div>
+                    <div class="relative h-72 w-full">
+                        <canvas id="hourlyChartCanvas"></canvas>
+                    </div>
+                </div>
+
+                <div class="enterprise-card rounded-2xl p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="font-extrabold text-navy-900 text-base">منحنى الإيرادات وعدد الفواتير اليومي</h3>
+                            <p class="text-xs text-slate-500">تتبع الأداء اليومي واكتشاف أيام الذروة</p>
+                        </div>
+                        <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100">الأداء اليومي</span>
+                    </div>
+                    <div class="relative h-72 w-full">
+                        <canvas id="dailyChartCanvas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. مصفوفة التحليل الساعي التفصيلي -->
+            <div class="enterprise-card rounded-2xl p-5 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+                    <div>
+                        <h3 class="font-extrabold text-navy-900 text-base">مصفوفة التحليل التشغيلي للساعات (الفواتير، الأصناف، والقنوات)</h3>
+                        <p class="text-xs text-slate-500">رصد دقيق لكل ساعة عمل لتحديد أوقات الذروة القصوى وتدفق الأصناف</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 border-y border-slate-200 text-xs font-extrabold text-slate-700">
+                                <th class="py-3 px-4">الفترة الزمنية</th>
+                                <th class="py-3 px-4">عدد الفواتير</th>
+                                <th class="py-3 px-4">كمية الأصناف</th>
+                                <th class="py-3 px-4">مبيعات الصالة</th>
+                                <th class="py-3 px-4">مبيعات الدليفري</th>
+                                <th class="py-3 px-4">تيك أواي / أخرى</th>
+                                <th class="py-3 px-4">إجمالي الإيراد</th>
+                                <th class="py-3 px-4">مؤشر الضغط</th>
+                            </tr>
+                        </thead>
+                        <tbody id="hourly-matrix-body" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 6. تقييم أداء الموظفين -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 page-break">
+                <div class="lg:col-span-5 enterprise-card rounded-2xl p-5 sm:p-6">
+                    <h3 class="font-extrabold text-navy-900 text-base mb-1">تصنيف كفاءة الموظفين (الكاشير)</h3>
+                    <p class="text-xs text-slate-500 mb-4" id="cashier-table-sub">إجمالي المبيعات، الفواتير، ومتوسط الفاتورة لكل موظف</p>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-right border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 border-y border-slate-200 text-xs font-extrabold text-slate-700">
+                                    <th class="py-2.5 px-3">#</th>
+                                    <th class="py-2.5 px-3">الموظف</th>
+                                    <th class="py-2.5 px-3">الفواتير</th>
+                                    <th class="py-2.5 px-3">الأصناف</th>
+                                    <th class="py-2.5 px-3">المبيعات</th>
+                                    <th id="cashier-comp-th" class="hidden py-2.5 px-3">التغير %</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cashier-ranking-body" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7 enterprise-card rounded-2xl p-5 sm:p-6">
+                    <h3 class="font-extrabold text-navy-900 text-base mb-1">السجل التفصيلي لمبيعات الموظفين يومياً</h3>
+                    <p class="text-xs text-slate-500 mb-4">أداء كل موظف في كل يوم عمل على حدة</p>
+                    <div class="overflow-x-auto max-h-[420px]">
+                        <table class="w-full text-right border-collapse">
+                            <thead class="sticky top-0 bg-slate-100 z-10">
+                                <tr class="border-y border-slate-200 text-xs font-extrabold text-slate-700">
+                                    <th class="py-2.5 px-3">التاريخ / اليوم</th>
+                                    <th class="py-2.5 px-3">الموظف</th>
+                                    <th class="py-2.5 px-3">الفواتير</th>
+                                    <th class="py-2.5 px-3">الأصناف</th>
+                                    <th class="py-2.5 px-3">إجمالي البيع</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cashier-daily-log-body" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 7. السجل اليومي الشامل للمبيعات -->
+            <div class="enterprise-card rounded-2xl p-5 sm:p-6">
+                <h3 class="font-extrabold text-navy-900 text-base mb-1">ملخص الأداء اليومي الشامل</h3>
+                <p class="text-xs text-slate-500 mb-4">تفصيل عدد الفواتير والأصناف والإيرادات لكل يوم</p>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 border-y border-slate-200 text-xs font-extrabold text-slate-700">
+                                <th class="py-3 px-4">التاريخ</th>
+                                <th class="py-3 px-4">اليوم</th>
+                                <th class="py-3 px-4">عدد الفواتير</th>
+                                <th class="py-3 px-4">إجمالي الأصناف</th>
+                                <th class="py-3 px-4">مبيعات الصالة</th>
+                                <th class="py-3 px-4">مبيعات الدليفري</th>
+                                <th class="py-3 px-4">إجمالي المبيعات</th>
+                                <th class="py-3 px-4">التصنيف</th>
+                            </tr>
+                        </thead>
+                        <tbody id="daily-overview-body" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 8. محرك التحليل الشامل وتحديد الأعمدة المخصصة -->
+            <div class="enterprise-card rounded-3xl overflow-hidden border-2 border-royal-300 page-break">
+                <div class="executive-header-bg px-6 py-5 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-royal-500/20 border border-royal-400/40 flex items-center justify-center text-gold-400 text-xl">
+                            <i class="fa-solid fa-table-columns"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-black text-base sm:text-lg">محلل جميع الأعمدة وتحديد أبعاد التحليل المخصصة</h3>
+                                <span id="total-columns-badge" class="text-[11px] font-bold bg-gold-500/20 text-gold-300 border border-gold-400/30 px-2.5 py-0.5 rounded-full">0 عمود مكتشف</span>
+                            </div>
+                            <p class="text-xs text-slate-300 mt-0.5">فحص إحصائي شامل لكل أعمدة الشيت + إمكانية تحديد أعمدة معينة لاستخراج تقاريرها التفصيلية</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 no-print">
+                        <button onclick="selectAllCustomColumns(true)" class="px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-xl text-xs font-bold transition">تحديد الكل</button>
+                        <button onclick="selectAllCustomColumns(false)" class="px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-xl text-xs font-bold transition">إلغاء التحديد</button>
+                    </div>
+                </div>
+
+                <div class="p-6 space-y-6 bg-white">
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 no-print">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-black text-navy-900 flex items-center gap-2">
+                                <i class="fa-solid fa-filter-circle-dollar text-royal-600"></i>
+                                حدد الأعمدة التي ترغب في استخراج تحليل تفصيلي لها من الشيت:
+                            </span>
+                            <span id="selected-cols-count" class="text-[11px] font-bold text-royal-700 bg-royal-100 px-2.5 py-0.5 rounded-md">0 أعمدة محددة</span>
+                        </div>
+                        <div id="custom-columns-selector-box" class="flex flex-wrap gap-2"></div>
+                    </div>
+
+                    <div id="custom-columns-reports-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-6"></div>
+
+                    <div class="pt-4 border-t border-slate-200">
+                        <h4 class="font-extrabold text-navy-900 text-sm sm:text-base mb-1 flex items-center gap-2">
+                            <i class="fa-solid fa-microscope text-royal-600"></i>
+                            المسح الإحصائي الكامل لجميع أعمدة الملف (Complete Schema Audit)
+                        </h4>
+                        <p class="text-xs text-slate-500 mb-4">ملخص دقيق لكل عمود في الشيت (نوع البيانات، نسبة الاكتمال، القيم الفريدة، الإجماليات الرقمية، وأعلى قيمة مسجلة)</p>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-right border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-100 border-y border-slate-200 text-xs font-extrabold text-slate-700">
+                                        <th class="py-3 px-4">#</th>
+                                        <th class="py-3 px-4">اسم العمود في الشيت</th>
+                                        <th class="py-3 px-4">تصنيف البيانات</th>
+                                        <th class="py-3 px-4">نسبة الاكتمال</th>
+                                        <th class="py-3 px-4">القيم الفريدة</th>
+                                        <th class="py-3 px-4">الملخص الإحصائي (المجموع / المتوسط / الأكثر تكراراً)</th>
+                                        <th class="py-3 px-4 no-print">إجراء</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="all-columns-audit-body" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * ENTERPRISE SALES & INVENTORY BI ARCHITECTURE (v4.0 Production Build)
+         * Engineered for High Concurrency (+50 concurrent analysts) & Zero-Latency DOM
+         * ============================================================================
+         */
+        const AppState = {
+            mode: 'SINGLE',
+            slots: {
+                1: { fileName: '', rawRows: [], headers: [], headerIndex: 0, mapping: null, invoices: [] },
+                2: { fileName: '', rawRows: [], headers: [], headerIndex: 0, mapping: null, invoices: [] }
+            },
+            pendingSlot: null,
+            filteredInvoicesP1: [],
+            filteredInvoicesP2: [],
+            analyticsP1: null,
+            analyticsP2: null,
+            inventoryMetrics: null,
+            selectedPlanId: 'LIQUIDITY_50',
+            skuRawItems: [],
+            skuAnalyzedItems: [],
+            skuStatusFilter: 'ALL',
+            selectedCustomColumns: new Set(),
+            columnProfiles: [],
+            charts: { hourly: null, daily: null }
+        };
+
+        const ARABIC_DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+        // ==========================================
+        // 1. أدوات التنسيق والإشعارات والأمان
+        // ==========================================
+        function notify(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const styles = {
+                success: 'bg-emerald-900 text-white border-emerald-700',
+                error: 'bg-rose-900 text-white border-rose-700',
+                warning: 'bg-amber-800 text-white border-amber-600',
+                info: 'bg-navy-900 text-white border-slate-700'
+            };
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-circle-exclamation text-rose-400',
+                warning: 'fa-triangle-exclamation text-amber-400',
+                info: 'fa-circle-info text-royal-400'
+            };
+            const el = document.createElement('div');
+            el.className = `${styles[type]} px-4 py-3 rounded-xl shadow-2xl border flex items-center gap-3 text-xs font-bold transition-all duration-300 pointer-events-auto`;
+            el.innerHTML = `<i class="fa-solid ${icons[type]} text-base"></i><span>${escapeHTML(msg)}</span>`;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 4000);
+        }
+
+        function escapeHTML(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function escapeAttr(str) {
+            return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        }
+
+        const fmtNum = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+        const fmtCurr = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' ج.م';
+
+        function fmtHourRange(h) {
+            const hr = parseInt(h, 10);
+            const fmtSingle = (val) => {
+                const norm = val % 24;
+                const suffix = norm >= 12 ? 'م' : 'ص';
+                const h12 = norm % 12 === 0 ? 12 : norm % 12;
+                return `${String(h12).padStart(2, '0')}:00 ${suffix}`;
+            };
+            return `${fmtSingle(hr)} - ${fmtSingle(hr + 1)}`;
+        }
+
+        function calcDelta(curr, prev) {
+            if (!prev || prev === 0) return { diff: curr, pct: curr > 0 ? 100 : 0 };
+            const diff = curr - prev;
+            const pct = (diff / prev) * 100;
+            return { diff, pct };
+        }
+
+        function renderDeltaBadge(curr, prev, isCurrency = false) {
+            const { diff, pct } = calcDelta(curr, prev);
+            const isPositive = diff >= 0;
+            const colorClass = isPositive ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-rose-700 bg-rose-50 border-rose-200';
+            const arrow = isPositive ? '▲' : '▼';
+            const diffStr = isCurrency ? fmtCurr(Math.abs(diff)) : fmtNum(Math.abs(diff));
+            return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded border ${colorClass} text-[11px] font-extrabold">
+                ${arrow} ${Math.abs(pct).toFixed(1)}% (${isPositive ? '+' : '-'}${diffStr})
+            </span>`;
+        }
+
+        // ==========================================
+        // 2. إدارة أوضاع الرفع والتنقل
+        // ==========================================
+        function setAnalysisMode(mode) {
+            AppState.mode = mode;
+            const btnSingle = document.getElementById('mode-single-btn');
+            const btnCompare = document.getElementById('mode-compare-btn');
+            const uploadGrid = document.getElementById('upload-grid');
+            const slot2 = document.getElementById('slot-period-2');
+            const compareBox = document.getElementById('compare-action-box');
+
+            if (mode === 'SINGLE') {
+                btnSingle.className = 'px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-white text-navy-900 shadow-sm';
+                btnCompare.className = 'px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 text-slate-600 hover:text-navy-900';
+                uploadGrid.className = 'grid grid-cols-1 gap-6 max-w-2xl mx-auto';
+                slot2.classList.add('hidden');
+                compareBox.classList.add('hidden');
+            } else {
+                btnCompare.className = 'px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-white text-navy-900 shadow-sm';
+                btnSingle.className = 'px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 text-slate-600 hover:text-navy-900';
+                uploadGrid.className = 'grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto';
+                slot2.classList.remove('hidden');
+                if (AppState.slots[1].invoices.length > 0 && AppState.slots[2].invoices.length > 0) {
+                    compareBox.classList.remove('hidden');
+                }
+            }
+        }
+
+        function showUploadCenter() {
+            document.getElementById('bi-dashboard').classList.add('hidden');
+            document.getElementById('ingestion-center').classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 3. معالجة ملفات الإكسيل ومطابقة الأعمدة
+        // ==========================================
+        function handleSlotFileSelect(event, slotNum) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            notify(`جاري قراءة الملف: ${file.name}...`, 'info');
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const rawRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+                    if (!rawRows || rawRows.length < 2) {
+                        notify('الملف فارغ أو لا يحتوي على صفوف بيانات صالحة.', 'error');
+                        return;
+                    }
+
+                    const { headerIndex, headers } = detectHeaderRow(rawRows);
+                    const autoMapping = autoDetectColumns(headers);
+
+                    AppState.slots[slotNum] = {
+                        fileName: file.name.replace(/\.[^/.]+$/, ""),
+                        rawRows,
+                        headers,
+                        headerIndex,
+                        mapping: autoMapping,
+                        invoices: []
+                    };
+
+                    openSchemaModal(slotNum);
+                } catch (err) {
+                    console.error(err);
+                    notify('تعذر قراءة الملف. تأكد من أن الملف بصيغة Excel أو CSV سليمة.', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        function detectHeaderRow(rawRows) {
+            const keywords = ['فاتورة', 'رقم', 'تاريخ', 'وقت', 'موظف', 'كاشير', 'اجمالي', 'إجمالي', 'صافي', 'نوع', 'صالة', 'دليفري', 'كمية', 'invoice', 'date', 'time', 'total', 'cashier', 'type', 'qty'];
+            let bestIdx = 0;
+            let maxScore = -1;
+
+            for (let i = 0; i < Math.min(15, rawRows.length); i++) {
+                const rowStr = rawRows[i].join(' ').toLowerCase();
+                let score = 0;
+                keywords.forEach(kw => { if (rowStr.includes(kw)) score++; });
+                if (score > maxScore) {
+                    maxScore = score;
+                    bestIdx = i;
+                }
+            }
+            const headers = rawRows[bestIdx].map((h, idx) => String(h || `عمود ${idx + 1}`).trim());
+            return { headerIndex: bestIdx, headers };
+        }
+
+        function autoDetectColumns(headers) {
+            const findIdx = (patterns) => headers.findIndex(h => patterns.some(p => h.toLowerCase().includes(p)));
+            return {
+                invoiceId: findIdx(['رقم الفاتورة', 'الفاتورة', 'كود الفاتورة', 'رقم الايصال', 'invoice', 'receipt', 'order no', 'رقم الطلب', 'الرقم']),
+                date: findIdx(['التاريخ', 'تاريخ', 'يوم', 'date', 'created']),
+                time: findIdx(['الوقت', 'وقت', 'الساعة', 'time', 'hour']),
+                cashier: findIdx(['الموظف', 'الكاشير', 'البائع', 'المستخدم', 'cashier', 'user', 'employee', 'staff']),
+                channel: findIdx(['نوع الطلب', 'النوع', 'القناة', 'نوع الفاتورة', 'طريقة', 'صالة', 'دليفري', 'type', 'channel', 'order type']),
+                total: findIdx(['الصافي', 'الاجمالي', 'الإجمالي', 'اجمالي الفاتورة', 'المبلغ', 'القيمة', 'total', 'net', 'amount']),
+                qty: findIdx(['الكمية', 'كمية', 'عدد الاصناف', 'الاصناف', 'العدد', 'qty', 'quantity', 'items'])
+            };
+        }
+
+        function openSchemaModal(slotNum) {
+            AppState.pendingSlot = slotNum;
+            const slot = AppState.slots[slotNum];
+            document.getElementById('schema-modal-subtitle').textContent = `الملف: ${slot.fileName} (${slot.rawRows.length - slot.headerIndex - 1} صف بيانات)`;
+
+            const fields = [
+                { key: 'invoiceId', label: 'رقم الفاتورة (للمنع من التكرار)' },
+                { key: 'date', label: 'عمود التاريخ *' },
+                { key: 'time', label: 'عمود الوقت / الساعة (إن كان منفصلاً)' },
+                { key: 'total', label: 'عمود إجمالي / صافي الفاتورة *' },
+                { key: 'channel', label: 'عمود نوع الطلب (صالة / دليفري)' },
+                { key: 'cashier', label: 'عمود اسم الموظف / الكاشير' },
+                { key: 'qty', label: 'عمود الكمية / عدد الأصناف' }
+            ];
+
+            const grid = document.getElementById('schema-selectors-grid');
+            grid.innerHTML = fields.map(f => {
+                const optionsHtml = `<option value="-1">-- غير موجود / تلقائي --</option>` + 
+                    slot.headers.map((h, idx) => `<option value="${idx}" ${slot.mapping[f.key] === idx ? 'selected' : ''}>${escapeHTML(h)}</option>`).join('');
+                return `
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                        <label class="block text-xs font-extrabold text-slate-700 mb-1.5">${f.label}</label>
+                        <select id="map-select-${f.key}" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-bold text-navy-900 focus:outline-none focus:border-royal-600">
+                            ${optionsHtml}
+                        </select>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('schema-modal').classList.remove('hidden');
+        }
+
+        function closeSchemaModal() {
+            document.getElementById('schema-modal').classList.add('hidden');
+        }
+
+        function confirmSchemaMapping() {
+            const slotNum = AppState.pendingSlot;
+            const slot = AppState.slots[slotNum];
+            
+            const keys = ['invoiceId', 'date', 'time', 'total', 'channel', 'cashier', 'qty'];
+            keys.forEach(k => {
+                slot.mapping[k] = parseInt(document.getElementById(`map-select-${k}`).value, 10);
+            });
+
+            if (slot.mapping.date === -1 || slot.mapping.total === -1) {
+                notify('يرجى تحديد عمود التاريخ وعمود الإجمالي على الأقل!', 'error');
+                return;
+            }
+
+            closeSchemaModal();
+            const parsedInvoices = normalizeInvoicesFromSlot(slot);
+            if (parsedInvoices.length === 0) {
+                notify('لم يتم العثور على فواتير صالحة. تأكد من صحة الأعمدة المختارة.', 'error');
+                return;
+            }
+
+            slot.invoices = parsedInvoices;
+            updateSlotUI(slotNum);
+
+            if (AppState.mode === 'SINGLE') {
+                launchDashboard();
+            } else {
+                if (AppState.slots[1].invoices.length > 0 && AppState.slots[2].invoices.length > 0) {
+                    document.getElementById('compare-action-box').classList.remove('hidden');
+                    notify('تم تجهيز الشيتين! اضغط على زر "بدء التحليل والمقارنة الشاملة".', 'success');
+                } else {
+                    notify(`تم اعتماد الشيت ${slotNum} بنجاح (${parsedInvoices.length} فاتورة). ارفع الشيت الآخر للمقارنة.`, 'success');
+                }
+            }
+        }
+
+        function updateSlotUI(slotNum) {
+            const slot = AppState.slots[slotNum];
+            const card = document.getElementById(`slot-period-${slotNum}`);
+            card.classList.remove('border-slate-300', 'border-amber-300');
+            card.classList.add('border-emerald-500', 'bg-emerald-50/30');
+            document.getElementById(`slot-${slotNum}-title`).textContent = `✅ ${slot.fileName}`;
+            document.getElementById(`slot-${slotNum}-status`).textContent = `تمت المعالجة بنجاح: ${fmtNum(slot.invoices.length)} فاتورة معتمدة`;
+        }
+
+        function normalizeInvoicesFromSlot(slot) {
+            const dataRows = slot.rawRows.slice(slot.headerIndex + 1);
+            const map = slot.mapping;
+            const invoiceMap = new Map();
+            let autoId = 1;
+
+            dataRows.forEach(row => {
+                if (!row || row.every(c => c === '' || c === null)) return;
+                const rowStr = row.join(' ').toLowerCase();
+                if (rowStr.includes('الاجمالي العام') || rowStr.includes('الإجمالي العام') || rowStr.includes('grand total')) return;
+
+                let invId = map.invoiceId !== -1 ? String(row[map.invoiceId] || '').trim() : '';
+                if (!invId) invId = `AUTO-${autoId++}`;
+
+                const dt = parseDateTimeValues(
+                    map.date !== -1 ? row[map.date] : null,
+                    map.time !== -1 ? row[map.time] : null
+                );
+                if (!dt.dateStr) return;
+
+                let cashier = map.cashier !== -1 ? String(row[map.cashier] || '').trim() : 'غير محدد';
+                if (!cashier || cashier === 'undefined') cashier = 'غير محدد';
+
+                const channel = normalizeChannelName(map.channel !== -1 ? String(row[map.channel] || '') : '');
+                
+                const rawAmount = map.total !== -1 ? String(row[map.total] || '0').replace(/[^0-9.-]+/g, '') : '0';
+                const amount = parseFloat(rawAmount) || 0;
+
+                const rawQty = map.qty !== -1 ? String(row[map.qty] || '1').replace(/[^0-9.-]+/g, '') : '1';
+                const qty = parseFloat(rawQty) || 1;
+
+                const rawRecord = {};
+                slot.headers.forEach((hName, cIdx) => {
+                    rawRecord[hName] = row[cIdx] !== undefined && row[cIdx] !== null ? String(row[cIdx]).trim() : '';
+                });
+
+                if (invoiceMap.has(invId)) {
+                    const existing = invoiceMap.get(invId);
+                    existing.itemsCount += qty;
+                    existing.rawRecords.push(rawRecord);
+                    if (amount > 0 && amount !== existing.totalAmount) {
+                        existing.lineAmounts.push(amount);
+                    }
+                } else {
+                    invoiceMap.set(invId, {
+                        id: invId,
+                        dateStr: dt.dateStr,
+                        dayName: dt.dayName,
+                        hour: dt.hour,
+                        cashier,
+                        channel,
+                        totalAmount: amount,
+                        lineAmounts: amount > 0 ? [amount] : [],
+                        itemsCount: qty,
+                        rawRecords: [rawRecord]
+                    });
+                }
+            });
+
+            return Array.from(invoiceMap.values()).map(inv => {
+                if (inv.lineAmounts.length > 1) {
+                    inv.totalAmount = inv.lineAmounts.reduce((a, b) => a + b, 0);
+                }
+                return inv;
+            });
+        }
+
+        function normalizeChannelName(raw) {
+            const s = raw.toLowerCase();
+            if (s.includes('صالة') || s.includes('صاله') || s.includes('طاولة') || s.includes('dine') || s.includes('hall') || s.includes('table')) return 'صالة';
+            if (s.includes('دليفري') || s.includes('ديليفري') || s.includes('توصيل') || s.includes('delivery')) return 'دليفري';
+            if (s.includes('تيك') || s.includes('سفري') || s.includes('take') || s.includes('pickup')) return 'تيك أواي';
+            return raw.trim() || 'صالة';
+        }
+
+        function parseDateTimeValues(dateVal, timeVal) {
+            let dateObj = null;
+            let hour = 14;
+
+            if (dateVal instanceof Date && !isNaN(dateVal)) {
+                dateObj = dateVal;
+            } else if (typeof dateVal === 'number') {
+                const utcDays = Math.floor(dateVal - 25569);
+                dateObj = new Date(utcDays * 86400 * 1000);
+                const frac = dateVal - Math.floor(dateVal);
+                if (frac > 0) hour = Math.floor(frac * 24);
+            } else if (typeof dateVal === 'string' && dateVal.trim() !== '') {
+                const str = dateVal.trim();
+                const tMatch = str.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm|ص|م)?/i);
+                if (tMatch) {
+                    let h = parseInt(tMatch[1], 10);
+                    const ap = (tMatch[3] || '').toLowerCase();
+                    if ((ap === 'pm' || ap === 'م') && h < 12) h += 12;
+                    if ((ap === 'am' || ap === 'ص') && h === 12) h = 0;
+                    hour = h;
+                }
+                const dPart = str.split(' ')[0];
+                const parts = dPart.split(/[-/]/);
+                if (parts.length === 3) {
+                    dateObj = parts[0].length === 4 
+                        ? new Date(parts[0], parts[1] - 1, parts[2])
+                        : new Date(parts[2], parts[1] - 1, parts[0]);
+                } else {
+                    const p = new Date(str);
+                    if (!isNaN(p)) dateObj = p;
+                }
+            }
+
+            if (timeVal !== null && timeVal !== '') {
+                if (timeVal instanceof Date && !isNaN(timeVal)) {
+                    hour = timeVal.getHours();
+                } else if (typeof timeVal === 'number') {
+                    hour = Math.floor((timeVal - Math.floor(timeVal)) * 24);
+                } else if (typeof timeVal === 'string') {
+                    const tm = timeVal.trim().match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm|ص|م)?/i);
+                    if (tm) {
+                        let h = parseInt(tm[1], 10);
+                        const ap = (tm[3] || '').toLowerCase();
+                        if ((ap === 'pm' || ap === 'م') && h < 12) h += 12;
+                        if ((ap === 'am' || ap === 'ص') && h === 12) h = 0;
+                        hour = h;
+                    }
+                }
+            } else if (dateObj && dateVal instanceof Date) {
+                hour = dateObj.getHours();
+            }
+
+            if (!dateObj || isNaN(dateObj.getTime())) return { dateStr: null, dayName: '', hour: 0 };
+            const yyyy = dateObj.getFullYear();
+            const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const dd = String(dateObj.getDate()).padStart(2, '0');
+            return {
+                dateStr: `${yyyy}-${mm}-${dd}`,
+                dayName: ARABIC_DAYS[dateObj.getDay()],
+                hour: Math.max(0, Math.min(23, hour))
+            };
+        }
+
+        // ==========================================
+        // 4. بيانات تجريبية مؤسسية متكاملة (فترتين + أصناف)
+        // ==========================================
+        function loadEnterpriseSample() {
+            const sampleHeaders = ['رقم الفاتورة', 'التاريخ', 'الوقت', 'الفرع', 'القسم', 'الصنف الرئيسي', 'طريقة الدفع', 'نوع الطلب', 'الموظف', 'الكمية', 'الخصم', 'الضريبة', 'الصافي'];
+            const branches = ['فرع التجمع الخامس', 'فرع مدينة نصر', 'فرع الشيخ زايد'];
+            const categories = ['مشويات', 'وجبات عائلية', 'مقبلات ومشروبات', 'حلويات'];
+            const items = ['ميكس جريل ملكي', 'وجبة دجاج مشوي', 'برجر لحم أنجوس', 'فتة شاورما', 'طاجن لحم بالبصل'];
+            const payMethods = ['كاش (نقدي)', 'فيزا / ماستركارد', 'محفظة إلكترونية'];
+
+            const generatePeriod = (dates, multiplier, startId) => {
+                const cashiers = ['أحمد عبد الرحمن', 'سارة المنصور', 'محمود الشاذلي', 'ندى إبراهيم'];
+                const list = [];
+                let id = startId;
+                dates.forEach(dStr => {
+                    const dObj = new Date(dStr);
+                    const dayName = ARABIC_DAYS[dObj.getDay()];
+                    const isPeakDay = (dayName === 'الخميس' || dayName === 'الجمعة');
+                    const count = Math.round((isPeakDay ? 90 : 58) * multiplier);
+
+                    for (let i = 0; i < count; i++) {
+                        const hoursPool = [13, 14, 14, 15, 15, 16, 18, 19, 20, 20, 21, 21, 21, 22, 22, 23, 0];
+                        const hour = hoursPool[Math.floor(Math.random() * hoursPool.length)];
+                        const rCh = Math.random();
+                        const channel = (hour >= 20 || hour === 0)
+                            ? (rCh < 0.55 ? 'دليفري' : (rCh < 0.85 ? 'صالة' : 'تيك أواي'))
+                            : (rCh < 0.62 ? 'صالة' : (rCh < 0.85 ? 'تيك أواي' : 'دليفري'));
+                        
+                        const rCashier = Math.random();
+                        const cashier = rCashier < 0.36 ? cashiers[0] : (rCashier < 0.66 ? cashiers[1] : (rCashier < 0.86 ? cashiers[2] : cashiers[3]));
+                        const itemsCount = Math.floor(Math.random() * 4) + (hour >= 20 && hour <= 22 ? 3 : 1);
+                        const totalAmount = itemsCount * (Math.floor(Math.random() * 65) + 85);
+                        const branch = branches[Math.floor(Math.random() * branches.length)];
+                        const category = categories[Math.floor(Math.random() * categories.length)];
+                        const item = items[Math.floor(Math.random() * items.length)];
+                        const pay = payMethods[Math.floor(Math.random() * payMethods.length)];
+                        const discount = Math.random() < 0.2 ? Math.round(totalAmount * 0.1) : 0;
+                        const tax = Math.round(totalAmount * 0.14);
+
+                        const invCode = `INV-${id++}`;
+                        const rawRec = {
+                            'رقم الفاتورة': invCode,
+                            'التاريخ': dStr,
+                            'الوقت': `${String(hour).padStart(2, '0')}:15`,
+                            'الفرع': branch,
+                            'القسم': category,
+                            'الصنف الرئيسي': item,
+                            'طريقة الدفع': pay,
+                            'نوع الطلب': channel,
+                            'الموظف': cashier,
+                            'الكمية': String(itemsCount),
+                            'الخصم': String(discount),
+                            'الضريبة': String(tax),
+                            'الصافي': String(totalAmount)
+                        };
+
+                        list.push({ id: invCode, dateStr: dStr, dayName, hour, cashier, channel, totalAmount, itemsCount, rawRecords: [rawRec] });
+                    }
+                });
+                return list;
+            };
+
+            AppState.mode = 'COMPARE';
+            AppState.slots[1] = {
+                fileName: 'مبيعات_الشهر_الحالي_Q4',
+                headers: sampleHeaders,
+                mapping: { invoiceId: 0, date: 1, time: 2, channel: 7, cashier: 8, qty: 9, total: 12 },
+                invoices: generatePeriod(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'], 1.18, 5000)
+            };
+            AppState.slots[2] = {
+                fileName: 'مبيعات_الشهر_السابق_Q4',
+                headers: sampleHeaders,
+                mapping: { invoiceId: 0, date: 1, time: 2, channel: 7, cashier: 8, qty: 9, total: 12 },
+                invoices: generatePeriod(['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30'], 1.0, 3000)
+            };
+
+            launchDashboard();
+            loadSampleSkuData();
+            notify('تم تحميل البيانات التجريبية المتكاملة (المقارنة + المخزون + الأصناف)!', 'success');
+        }
+
+        function executeComparisonAnalysis() {
+            if (AppState.slots[1].invoices.length === 0 || AppState.slots[2].invoices.length === 0) {
+                notify('يرجى رفع واعتماد الشيتين أولاً!', 'warning');
+                return;
+            }
+            launchDashboard();
+        }
+
+        // ==========================================
+        // 5. الفلاتر والتحديث التفاعلي للوحة القيادة
+        // ==========================================
+        function populateFilters(invoices) {
+            const days = [...new Set(invoices.map(i => i.dayName))].filter(Boolean);
+            const cashiers = [...new Set(invoices.map(i => i.cashier))].filter(Boolean);
+            const channels = [...new Set(invoices.map(i => i.channel))].filter(Boolean);
+
+            document.getElementById('filter-day').innerHTML = `<option value="ALL">جميع الأيام (${days.length})</option>` +
+                days.map(d => `<option value="${escapeHTML(d)}">${escapeHTML(d)}</option>`).join('');
+
+            document.getElementById('filter-cashier').innerHTML = `<option value="ALL">جميع الموظفين (${cashiers.length})</option>` +
+                cashiers.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
+
+            document.getElementById('filter-channel').innerHTML = `<option value="ALL">جميع قنوات البيع (${channels.length})</option>` +
+                channels.map(ch => `<option value="${escapeHTML(ch)}">${escapeHTML(ch)}</option>`).join('');
+        }
+
+        function applyDashboardFilters() {
+            const dayVal = document.getElementById('filter-day').value;
+            const cashierVal = document.getElementById('filter-cashier').value;
+            const channelVal = document.getElementById('filter-channel').value;
+
+            const filterFn = (list) => list.filter(inv =>
+                (dayVal === 'ALL' || inv.dayName === dayVal) &&
+                (cashierVal === 'ALL' || inv.cashier === cashierVal) &&
+                (channelVal === 'ALL' || inv.channel === channelVal)
+            );
+
+            AppState.filteredInvoicesP1 = filterFn(AppState.slots[1].invoices);
+            if (AppState.mode === 'COMPARE' && AppState.slots[2].invoices.length > 0) {
+                AppState.filteredInvoicesP2 = filterFn(AppState.slots[2].invoices);
+            }
+
+            refreshDashboardViews();
+        }
+
+        function resetDashboardFilters() {
+            document.getElementById('filter-day').value = 'ALL';
+            document.getElementById('filter-cashier').value = 'ALL';
+            document.getElementById('filter-channel').value = 'ALL';
+            applyDashboardFilters();
+            notify('تمت إعادة ضبط جميع الفلاتر.', 'info');
+        }
+
+        // ==========================================
+        // 6. محرك التحليل الإحصائي المتقدم
+        // ==========================================
+        function computeDatasetMetrics(invoices) {
+            let totalSales = 0;
+            let totalItems = 0;
+            const totalInvoices = invoices.length;
+
+            const dailyMap = {};
+            const hourlyMap = {};
+            for (let h = 0; h < 24; h++) {
+                hourlyMap[h] = { hour: h, invoices: 0, items: 0, totalSales: 0, dineInSales: 0, dineInCount: 0, deliverySales: 0, deliveryCount: 0, takeawaySales: 0, takeawayCount: 0 };
+            }
+            const cashierMap = {};
+            const cashierDailyMap = {};
+
+            invoices.forEach(inv => {
+                totalSales += inv.totalAmount;
+                totalItems += inv.itemsCount;
+
+                if (!dailyMap[inv.dateStr]) {
+                    dailyMap[inv.dateStr] = { dateStr: inv.dateStr, dayName: inv.dayName, invoices: 0, items: 0, totalSales: 0, dineInSales: 0, deliverySales: 0 };
+                }
+                dailyMap[inv.dateStr].invoices++;
+                dailyMap[inv.dateStr].items += inv.itemsCount;
+                dailyMap[inv.dateStr].totalSales += inv.totalAmount;
+                if (inv.channel === 'صالة') dailyMap[inv.dateStr].dineInSales += inv.totalAmount;
+                if (inv.channel === 'دليفري') dailyMap[inv.dateStr].deliverySales += inv.totalAmount;
+
+                const hObj = hourlyMap[inv.hour];
+                hObj.invoices++;
+                hObj.items += inv.itemsCount;
+                hObj.totalSales += inv.totalAmount;
+                if (inv.channel === 'صالة') { hObj.dineInSales += inv.totalAmount; hObj.dineInCount++; }
+                else if (inv.channel === 'دليفري') { hObj.deliverySales += inv.totalAmount; hObj.deliveryCount++; }
+                else { hObj.takeawaySales += inv.totalAmount; hObj.takeawayCount++; }
+
+                if (!cashierMap[inv.cashier]) {
+                    cashierMap[inv.cashier] = { name: inv.cashier, invoices: 0, items: 0, totalSales: 0 };
+                }
+                cashierMap[inv.cashier].invoices++;
+                cashierMap[inv.cashier].items += inv.itemsCount;
+                cashierMap[inv.cashier].totalSales += inv.totalAmount;
+
+                const cdKey = `${inv.dateStr}_${inv.cashier}`;
+                if (!cashierDailyMap[cdKey]) {
+                    cashierDailyMap[cdKey] = { dateStr: inv.dateStr, dayName: inv.dayName, cashier: inv.cashier, invoices: 0, items: 0, totalSales: 0 };
+                }
+                cashierDailyMap[cdKey].invoices++;
+                cashierDailyMap[cdKey].items += inv.itemsCount;
+                cashierDailyMap[cdKey].totalSales += inv.totalAmount;
+            });
+
+            const dailyArray = Object.values(dailyMap).sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+            const activeHours = Object.values(hourlyMap).filter(h => h.invoices > 0);
+            const cashierArray = Object.values(cashierMap).sort((a, b) => b.totalSales - a.totalSales);
+            const cashierDailyArray = Object.values(cashierDailyMap).sort((a, b) => b.dateStr.localeCompare(a.dateStr) || b.totalSales - a.totalSales);
+
+            const dineInTotal = activeHours.reduce((s, h) => s + h.dineInSales, 0);
+            const deliveryTotal = activeHours.reduce((s, h) => s + h.deliverySales, 0);
+            const takeawayTotal = activeHours.reduce((s, h) => s + h.takeawaySales, 0);
+
+            return {
+                totalSales,
+                totalInvoices,
+                totalItems,
+                aov: totalInvoices > 0 ? totalSales / totalInvoices : 0,
+                upt: totalInvoices > 0 ? totalItems / totalInvoices : 0,
+                dineInTotal,
+                deliveryTotal,
+                takeawayTotal,
+                topDay: [...dailyArray].sort((a, b) => b.invoices - a.invoices)[0] || null,
+                peakDineIn: [...activeHours].sort((a, b) => b.dineInSales - a.dineInSales)[0] || null,
+                peakDelivery: [...activeHours].sort((a, b) => b.deliverySales - a.deliverySales)[0] || null,
+                peakItems: [...activeHours].sort((a, b) => b.items - a.items)[0] || null,
+                topCashier: cashierArray[0] || null,
+                dailyArray,
+                activeHours,
+                hourlyMap,
+                cashierArray,
+                cashierDailyArray
+            };
+        }
+
+        function launchDashboard() {
+            const p1Invoices = AppState.slots[1].invoices || [];
+            if (p1Invoices.length === 0) {
+                notify('لا توجد فواتير صالحة للتحليل في الشيت الأساسي.', 'error');
+                return;
+            }
+
+            const isCompare = AppState.mode === 'COMPARE' && (AppState.slots[2].invoices || []).length > 0;
+
+            AppState.filteredInvoicesP1 = [...p1Invoices];
+            AppState.filteredInvoicesP2 = isCompare ? [...AppState.slots[2].invoices] : [];
+
+            populateFilters(p1Invoices);
+
+            document.getElementById('ingestion-center').classList.add('hidden');
+            document.getElementById('bi-dashboard').classList.remove('hidden');
+            document.getElementById('btn-change-files').classList.remove('hidden');
+            document.getElementById('export-toolbar').classList.remove('hidden');
+            document.getElementById('export-toolbar').classList.add('flex');
+
+            const titleP1 = AppState.slots[1].fileName || 'الشيت الأساسي';
+            const titleP2 = AppState.slots[2].fileName || 'الفترة السابقة';
+            document.getElementById('dash-report-title').textContent = isCompare
+                ? `مقارنة تنفيذية: ${titleP1} مقابل ${titleP2}`
+                : `التقرير التحليلي التنفيذي: ${titleP1}`;
+            document.getElementById('dash-mode-badge').textContent = isCompare ? 'مقارنة فترتين (Period-over-Period)' : 'تحليل فترة واحدة';
+            document.getElementById('dash-meta-info').textContent = isCompare
+                ? `إجمالي الفواتير: ${fmtNum(p1Invoices.length)} فاتورة في الفترة الحالية مقابل ${fmtNum(AppState.slots[2].invoices.length)} فاتورة في الفترة السابقة`
+                : `إجمالي الفواتير المحللة: ${fmtNum(p1Invoices.length)} فاتورة | عدد الأعمدة المكتشفة: ${AppState.slots[1].headers.length}`;
+
+            const pdfSub = document.getElementById('pdf-header-subtitle');
+            const pdfDate = document.getElementById('pdf-generation-date');
+            if (pdfSub) pdfSub.textContent = isCompare ? `مقارنة ${titleP1} بـ ${titleP2}` : `تحليل ${titleP1}`;
+            if (pdfDate) pdfDate.textContent = new Date().toLocaleString('ar-EG');
+
+            if (AppState.selectedCustomColumns.size === 0 && Array.isArray(AppState.slots[1].headers)) {
+                const ignoredKeys = ['فاتورة', 'تاريخ', 'وقت', 'صافي', 'اجمالي', 'إجمالي', 'invoice', 'date', 'time', 'total'];
+                const suggestedCols = AppState.slots[1].headers
+                    .filter(h => !ignoredKeys.some(k => h.toLowerCase().includes(k)))
+                    .slice(0, 2);
+                suggestedCols.forEach(c => AppState.selectedCustomColumns.add(c));
+            }
+
+            refreshDashboardViews();
+        }
+
+        function refreshDashboardViews() {
+            const isCompare = AppState.mode === 'COMPARE' && AppState.slots[2].invoices.length > 0;
+            const p1 = computeDatasetMetrics(AppState.filteredInvoicesP1);
+            const p2 = isCompare ? computeDatasetMetrics(AppState.filteredInvoicesP2) : null;
+
+            AppState.analyticsP1 = p1;
+            AppState.analyticsP2 = p2;
+
+            renderKPICards(p1, p2, isCompare);
+            recalculateInventoryAndPlans();
+            renderComparisonSection(p1, p2, isCompare);
+            renderCharts(p1, p2, isCompare);
+            renderTables(p1, p2, isCompare);
+            renderWorkforceCards(p1);
+            runExecutiveAIAnalysis();
+            runUniversalColumnProfiler();
+        }
+
+        function renderKPICards(p1, p2, isCompare) {
+            document.getElementById('kpi-sales-val').textContent = fmtCurr(p1.totalSales);
+            document.getElementById('kpi-invoices-val').textContent = fmtNum(p1.totalInvoices);
+            document.getElementById('kpi-aov-val').textContent = fmtCurr(p1.aov);
+
+            const salesDeltaEl = document.getElementById('kpi-sales-delta');
+            const invDeltaEl = document.getElementById('kpi-invoices-delta');
+            const aovDeltaEl = document.getElementById('kpi-aov-delta');
+
+            if (isCompare && p2) {
+                salesDeltaEl.innerHTML = renderDeltaBadge(p1.totalSales, p2.totalSales, true);
+                invDeltaEl.innerHTML = renderDeltaBadge(p1.totalInvoices, p2.totalInvoices, false);
+                aovDeltaEl.innerHTML = renderDeltaBadge(p1.aov, p2.aov, true);
+            } else {
+                salesDeltaEl.innerHTML = p1.topDay
+                    ? `<span class="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">أعلى يوم: ${escapeHTML(p1.topDay.dayName)} (${p1.topDay.invoices} فاتورة)</span>`
+                    : '';
+                invDeltaEl.innerHTML = `<span class="text-royal-700 bg-royal-50 px-2 py-0.5 rounded border border-royal-200">إجمالي الأصناف: ${fmtNum(p1.totalItems)}</span>`;
+                aovDeltaEl.innerHTML = `<span class="text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">معدل الأصناف/فاتورة: ${p1.upt.toFixed(2)}</span>`;
+            }
+
+            document.getElementById('kpi-peak-dinein').textContent = p1.peakDineIn ? fmtHourRange(p1.peakDineIn.hour) : '-';
+            document.getElementById('kpi-peak-delivery').textContent = p1.peakDelivery ? fmtHourRange(p1.peakDelivery.hour) : '-';
+            document.getElementById('kpi-peak-items').textContent = p1.peakItems ? `${fmtHourRange(p1.peakItems.hour)} (${fmtNum(p1.peakItems.items)})` : '-';
+        }
+
+        // ==========================================
+        // 7. محرك حساب سرعة الاستوك، السيولة 50%، والخطط المتعددة
+        // ==========================================
+        function recalculateInventoryAndPlans() {
+            const p1 = AppState.analyticsP1;
+            if (!p1) return;
+
+            const currentStock = Math.max(0, parseFloat(document.getElementById('input-current-stock')?.value) || 0);
+            const cogsRatioPct = Math.min(99, Math.max(1, parseFloat(document.getElementById('input-cogs-ratio')?.value) || 70));
+            const liquidityTargetPct = Math.min(95, Math.max(0, parseFloat(document.getElementById('input-liquidity-target')?.value) || 50));
+            const targetDOH = Math.max(1, parseFloat(document.getElementById('input-target-doh')?.value) || 10);
+
+            const cogsRatio = cogsRatioPct / 100;
+            const grossMarginRatio = 1 - cogsRatio;
+            const liquidityRatio = liquidityTargetPct / 100;
+
+            const activeDays = Math.max(1, p1.dailyArray.length);
+            const dailyAvgSales = p1.totalSales / activeDays;
+            const monthlyProjectedSales = dailyAvgSales * 30;
+
+            const dailyStockConsumption = dailyAvgSales * cogsRatio;
+            const realizedGrossProfit = p1.totalSales * grossMarginRatio;
+            const monthlyProjectedProfit = monthlyProjectedSales * grossMarginRatio;
+
+            const daysOfInventory = dailyStockConsumption > 0 ? (currentStock / dailyStockConsumption) : 0;
+            const monthlyTurnoverRate = currentStock > 0 ? ((dailyStockConsumption * 30) / currentStock) : 0;
+
+            const idealStockValue = dailyStockConsumption * targetDOH;
+            const stockVariance = currentStock - idealStockValue;
+
+            const standardDailyPurchase = dailyAvgSales * cogsRatio;
+            const dailyOverstockDrain = stockVariance > 0 ? (stockVariance / 30) : 0;
+            const liquidityCappedDailyPurchase = Math.max(0, Math.min(dailyAvgSales * (1 - liquidityRatio), standardDailyPurchase - dailyOverstockDrain));
+            const targetCashReserveMonthly = monthlyProjectedSales * liquidityRatio;
+
+            AppState.inventoryMetrics = {
+                currentStock, cogsRatioPct, liquidityTargetPct, targetDOH,
+                activeDays, dailyAvgSales, monthlyProjectedSales,
+                dailyStockConsumption, realizedGrossProfit, monthlyProjectedProfit,
+                daysOfInventory, monthlyTurnoverRate, idealStockValue, stockVariance,
+                standardDailyPurchase, liquidityCappedDailyPurchase, targetCashReserveMonthly
+            };
+
+            const stockStatusColor = stockVariance > 0 ? 'text-rose-700' : 'text-emerald-700';
+            const stockActionLabel = stockVariance > 0
+                ? `مطلوب تقليل المخزون بـ ${fmtCurr(stockVariance)}`
+                : `المخزون آمن (عجز ${fmtCurr(Math.abs(stockVariance))})`;
+
+            document.getElementById('inventory-kpis-grid').innerHTML = `
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                    <span class="text-[11px] font-bold text-slate-500 block">متوسط البيع اليومي</span>
+                    <strong class="text-lg font-black text-navy-900 block mt-1">${fmtCurr(dailyAvgSales)}</strong>
+                    <span class="text-[10px] font-bold text-royal-700 mt-1 block">متوقع شهرياً: ${fmtCurr(monthlyProjectedSales)}</span>
+                </div>
+
+                <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4">
+                    <span class="text-[11px] font-bold text-emerald-800 block">الربحية المحققة (${100 - cogsRatioPct}%)</span>
+                    <strong class="text-lg font-black text-emerald-700 block mt-1">${fmtCurr(realizedGrossProfit)}</strong>
+                    <span class="text-[10px] font-bold text-emerald-800 mt-1 block">متوقع شهرياً: ${fmtCurr(monthlyProjectedProfit)}</span>
+                </div>
+
+                <div class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4">
+                    <span class="text-[11px] font-bold text-indigo-800 block">سرعة حركة الاستوك</span>
+                    <strong class="text-lg font-black text-indigo-900 block mt-1">${daysOfInventory.toFixed(1)} يوم تغطية</strong>
+                    <span class="text-[10px] font-bold text-indigo-700 mt-1 block">معدل الدوران: ${monthlyTurnoverRate.toFixed(2)}x شهرياً</span>
+                </div>
+
+                <div class="${stockVariance > 0 ? 'bg-rose-50/80 border-rose-200' : 'bg-emerald-50/70 border-emerald-200'} border rounded-2xl p-4">
+                    <span class="text-[11px] font-bold text-slate-600 block">ضبط حجم الاستوك المثالي</span>
+                    <strong class="text-base font-black ${stockStatusColor} block mt-1">${stockActionLabel}</strong>
+                    <span class="text-[10px] font-bold text-slate-600 mt-1 block">المخزون المثالي (${targetDOH} أيام): ${fmtCurr(idealStockValue)}</span>
+                </div>
+
+                <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-4">
+                    <span class="text-[11px] font-bold text-amber-900 block">حد الشراء اليومي المقترح</span>
+                    <strong class="text-lg font-black text-amber-800 block mt-1">${fmtCurr(liquidityCappedDailyPurchase)} / يوم</strong>
+                    <span class="text-[10px] font-bold text-amber-800 mt-1 block">بدلاً من ${fmtCurr(standardDailyPurchase)} (لتسييل الفائض)</span>
+                </div>
+
+                <div class="bg-purple-50/70 border border-purple-200 rounded-2xl p-4">
+                    <span class="text-[11px] font-bold text-purple-900 block">السيولة المستهدفة (${liquidityTargetPct}%)</span>
+                    <strong class="text-lg font-black text-purple-800 block mt-1">${fmtCurr(targetCashReserveMonthly)}</strong>
+                    <span class="text-[10px] font-bold text-purple-700 mt-1 block">كاش محتجز بنهاية الشهر</span>
+                </div>
+            `;
+
+            const plans = [
+                {
+                    id: 'LIQUIDITY_50',
+                    title: 'خطة السيولة القصوى (50%) وتسييل المخزون',
+                    tag: 'موصى بها لهدفك الحالي ⭐',
+                    color: 'border-emerald-500 bg-emerald-50/40',
+                    dailyBuy: liquidityCappedDailyPurchase,
+                    stockCutTarget: Math.max(0, stockVariance),
+                    expectedCash: targetCashReserveMonthly,
+                    summary: `تجميد شراء الأصناف الراكدة وتقليص المشتريات اليومية إلى ${fmtCurr(liquidityCappedDailyPurchase)} فقط لتصريف فائض المخزون (${fmtCurr(Math.max(0, stockVariance))}) وتحقيق سيولة نقدية 50% بنهاية الشهر.`,
+                    steps: [
+                        `تحديد سقف المشتريات اليومي عند <strong>${fmtCurr(liquidityCappedDailyPurchase)}</strong> فقط (يمثل ${((liquidityCappedDailyPurchase / (dailyAvgSales || 1)) * 100).toFixed(1)}% من البيع اليومي) والاعتماد على السحب من رصيد المخزن الحالي (${fmtCurr(currentStock)}).`,
+                        stockVariance > 0
+                            ? `خطة تخفيض الاستوك: تصريف <strong>${fmtCurr(stockVariance)}</strong> من المخزون الزائد خلال 30 يوماً بمعدل <strong>${fmtCurr(stockVariance / 30)} يومياً</strong> حتى يصل المخزون للحد المثالي (${fmtCurr(idealStockValue)}).`
+                            : `مخزونك الحالي أقل من الحد المثالي بـ <strong>${fmtCurr(Math.abs(stockVariance))}</strong>، لذا حافظ على الشراء عند سقف 50% من البيع لتعزيز الكاش دون حدوث نواقص.`,
+                        `تجنيب <strong>${fmtCurr(dailyAvgSales * liquidityRatio)} يومياً</strong> في حساب السيولة النقدية للوصول إلى <strong>${fmtCurr(targetCashReserveMonthly)}</strong> سيولة صافية بنهاية الشهر.`
+                    ]
+                },
+                {
+                    id: 'BALANCED_70',
+                    title: 'خطة التوازن التشغيلي القياسية (70% مشتريات)',
+                    tag: 'استقرار التشغيل',
+                    color: 'border-royal-500 bg-royal-50/40',
+                    dailyBuy: standardDailyPurchase,
+                    stockCutTarget: Math.max(0, stockVariance * 0.5),
+                    expectedCash: monthlyProjectedSales * 0.30,
+                    summary: `الالتزام الصارم بمعادلة 70% مشتريات (${fmtCurr(standardDailyPurchase)} يومياً) و30% هامش ربح إجمالي، مع الحفاظ على ثبات مستوى المخزون دون تذبذب.`,
+                    steps: [
+                        `شراء بضاعة يومية بقيمة ثابتة لا تتجاوز <strong>${fmtCurr(standardDailyPurchase)}</strong> (70% من متوسط البيع اليومي البالغ ${fmtCurr(dailyAvgSales)}).`,
+                        `تحقيق هامش ربح إجمالي ثابت قدره <strong>${fmtCurr(dailyAvgSales * grossMarginRatio)} يومياً</strong> (بإجمالي <strong>${fmtCurr(monthlyProjectedProfit)}</strong> شهرياً).`,
+                        `توجيه المشتريات يومياً نحو الأصناف الأسرع دوراناً فقط (Fast-Moving SKUs) ومنع طلب أي صنف يتجاوز رصيده ${targetDOH} أيام.`
+                    ]
+                },
+                {
+                    id: 'GROWTH_UPSELL',
+                    title: 'خطة النمو الهجومي ورفع متوسط الفاتورة (+15%)',
+                    tag: 'تعظيم الإيرادات',
+                    color: 'border-amber-500 bg-amber-50/40',
+                    dailyBuy: standardDailyPurchase * 1.15,
+                    stockCutTarget: 0,
+                    expectedCash: monthlyProjectedSales * 1.15 * 0.35,
+                    summary: `استغلال المخزون الحالي في عروض التجميع (Combos) لرفع متوسط الفاتورة من ${fmtCurr(p1.aov)} إلى ${fmtCurr(p1.aov * 1.15)} وتحويل المخزون لكاش سريع.`,
+                    steps: [
+                        `دمج الأصناف ذات المخزون المرتفع في وجبات وعروض "كومبو" لرفع متوسط قيمة الفاتورة (AOV) بنسبة 15% ليصل إلى <strong>${fmtCurr(p1.aov * 1.15)}</strong>.`,
+                        `بزيادة البيع 15%، يرتفع متوسط البيع اليومي إلى <strong>${fmtCurr(dailyAvgSales * 1.15)}</strong>، مما يسرّع دوران المخزون الحالي من ${daysOfInventory.toFixed(1)} يوم إلى <strong>${(daysOfInventory / 1.15).toFixed(1)} يوم</strong> تلقائياً.`,
+                        `الإبقاء على سقف المشتريات عند 70% من المبيعات الجديدة (<strong>${fmtCurr(standardDailyPurchase * 1.15)} يومياً</strong>) لتحقيق قفزة في السيولة والأرباح معاً.`
+                    ]
+                },
+                {
+                    id: 'STRICT_AUDIT',
+                    title: 'خطة التقشف وضبط الهدر (62% تكلفة)',
+                    tag: 'حماية الهوامش',
+                    color: 'border-purple-500 bg-purple-50/40',
+                    dailyBuy: dailyAvgSales * 0.62,
+                    stockCutTarget: Math.max(0, stockVariance),
+                    expectedCash: monthlyProjectedSales * 0.38,
+                    summary: `ضغط تكلفة المشتريات والهدر من 70% إلى 62% عبر التفاوض مع الموردين والجرد اليومي، لرفع صافي الربح إلى 38% وتوفير سيولة إضافية.`,
+                    steps: [
+                        `تطبيق جرد أسبوعي إلزامي وتقليل الهالك (Waste) لخفض تكلفة المشتريات الفعلية إلى <strong>${fmtCurr(dailyAvgSales * 0.62)} يومياً</strong> (62% بدلاً من 70%).`,
+                        `توفير وفر نقدي إضافي قدره <strong>${fmtCurr(dailyAvgSales * 0.08 * 30)} شهرياً</strong> يضاف مباشرة إلى رصيد السيولة النقدية.`,
+                        `ربط أذون الشراء اليومية بمبيعات اليوم السابق فعلياً (Just-In-Time Purchasing) لمنع تراكم أي مخزون راكد.`
+                    ]
+                }
+            ];
+
+            const activePlan = plans.find(pl => pl.id === AppState.selectedPlanId) || plans[0];
+            document.getElementById('active-plan-badge').textContent = `الخطة النشطة: ${activePlan.title}`;
+
+            document.getElementById('strategic-plans-cards').innerHTML = plans.map(pl => {
+                const isSelected = pl.id === activePlan.id;
+                return `
+                    <div onclick="selectStrategicPlan('${pl.id}')" 
+                        class="cursor-pointer rounded-2xl p-4 border-2 transition-all flex flex-col justify-between ${isSelected ? 'border-navy-900 bg-navy-900 text-white shadow-xl scale-[1.01]' : `${pl.color} text-navy-900 hover:shadow-md`}">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${isSelected ? 'bg-gold-500 text-navy-950' : 'bg-white text-navy-900 border border-slate-200'}">${pl.tag}</span>
+                                <i class="fa-solid ${isSelected ? 'fa-circle-check text-gold-400 text-lg' : 'fa-circle text-slate-300'}"></i>
+                            </div>
+                            <h5 class="font-black text-sm leading-snug mb-2">${pl.title}</h5>
+                            <p class="text-[11px] leading-relaxed ${isSelected ? 'text-slate-300' : 'text-slate-600'}">${pl.summary}</p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t ${isSelected ? 'border-slate-700' : 'border-slate-200/80'} flex items-center justify-between text-xs font-black">
+                            <span>حد الشراء اليومي:</span>
+                            <span class="${isSelected ? 'text-gold-400' : 'text-royal-800'}">${fmtCurr(pl.dailyBuy)}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('selected-plan-execution-panel').innerHTML = `
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-700 pb-4 mb-4">
+                    <div>
+                        <span class="text-[11px] font-bold text-gold-400 uppercase tracking-wider">جدول التنفيذ الرقمي للخطة المختارة</span>
+                        <h5 class="text-base sm:text-lg font-black text-white mt-0.5">${activePlan.title}</h5>
+                    </div>
+                    <div class="flex flex-wrap gap-2 text-xs font-extrabold">
+                        <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-3 py-1.5 rounded-xl">سقف الشراء اليومي: ${fmtCurr(activePlan.dailyBuy)}</span>
+                        <span class="bg-amber-500/20 text-amber-300 border border-amber-500/30 px-3 py-1.5 rounded-xl">السيولة المستهدفة: ${fmtCurr(activePlan.expectedCash)}</span>
+                    </div>
+                </div>
+                <ul class="space-y-2.5 text-xs sm:text-sm text-slate-200">
+                    ${activePlan.steps.map((st, i) => `
+                        <li class="flex items-start gap-3 bg-white/5 p-3 rounded-xl border border-white/10">
+                            <span class="w-6 h-6 rounded-lg bg-gold-500 text-navy-950 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">${i + 1}</span>
+                            <span class="leading-relaxed">${st}</span>
+                        </li>
+                    `).join('')}
+                </ul>
+            `;
+
+            const quietHours = [...p1.activeHours].sort((a, b) => a.totalSales - b.totalSales).slice(0, 2);
+            const quietHoursStr = quietHours.length > 0 ? quietHours.map(h => fmtHourRange(h.hour)).join(' و ') : 'ساعات الصباح';
+            const lowestCashier = p1.cashierArray.length > 1 ? p1.cashierArray[p1.cashierArray.length - 1] : null;
+            const channelGap = p1.dineInTotal > p1.deliveryTotal
+                ? `مبيعات الدليفري (${fmtCurr(p1.deliveryTotal)}) أقل من الصالة (${fmtCurr(p1.dineInTotal)}) — فرصة ضخمة للتوسع في التوصيل.`
+                : `مبيعات الصالة (${fmtCurr(p1.dineInTotal)}) أقل من الدليفري (${fmtCurr(p1.deliveryTotal)}) — ركز على عروض العائلات داخل الصالة.`;
+
+            document.getElementById('sales-growth-levers-grid').innerHTML = `
+                <div class="bg-white border border-royal-100 rounded-xl p-4 shadow-sm">
+                    <div class="flex items-center gap-2 text-royal-800 font-black text-xs mb-1.5">
+                        <i class="fa-solid fa-arrow-up-right-dots text-royal-600"></i>
+                        <span>1. رفع متوسط قيمة الفاتورة (AOV)</span>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        متوسط فاتورتك الحالي <strong>${fmtCurr(p1.aov)}</strong> (${p1.upt.toFixed(1)} صنف/فاتورة). تدريب الكاشير على اقتراح إضافة مقبلات أو مشروب (+25 ج.م للفاتورة) سيرفع مبيعاتك الشهرية بمقدار <strong>${fmtCurr((p1.totalInvoices / activeDays) * 30 * 25)}</strong> بدون أي تكلفة تسويق إضافية!
+                    </p>
+                </div>
+
+                <div class="bg-white border border-royal-100 rounded-xl p-4 shadow-sm">
+                    <div class="flex items-center gap-2 text-amber-800 font-black text-xs mb-1.5">
+                        <i class="fa-solid fa-clock text-amber-600"></i>
+                        <span>2. تنشيط الساعات الهادئة والقنوات</span>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        أقل ساعات نشاطاً لديك هي <strong>${quietHoursStr}</strong>. أطلق عروض "Happy Hour" بخصم 15% خلال هذه الساعات فقط لملء الطاقة الاستيعابية. كما أن <strong>${channelGap}</strong>
+                    </p>
+                </div>
+
+                <div class="bg-white border border-royal-100 rounded-xl p-4 shadow-sm">
+                    <div class="flex items-center gap-2 text-emerald-800 font-black text-xs mb-1.5">
+                        <i class="fa-solid fa-user-check text-emerald-600"></i>
+                        <span>3. سد الفجوة البيعية بين الموظفين</span>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        يتصدر <strong>${p1.topCashier ? escapeHTML(p1.topCashier.name) : '-'}</strong> المبيعات بـ <strong>${p1.topCashier ? fmtCurr(p1.topCashier.totalSales) : '-'}</strong>${lowestCashier ? `، بينما سجل <strong>${escapeHTML(lowestCashier.name)}</strong> ${fmtCurr(lowestCashier.totalSales)}` : ''}. ربط حافز شهري بتحقيق تارجت يومي قدره <strong>${fmtCurr(dailyAvgSales / Math.max(1, p1.cashierArray.length))}</strong> لكل موظف سيضمن استقرار النمو.
+                    </p>
+                </div>
+            `;
+        }
+
+        function selectStrategicPlan(planId) {
+            AppState.selectedPlanId = planId;
+            recalculateInventoryAndPlans();
+            notify('تم تفعيل الخطة الاستراتيجية وتحديث أرقام التنفيذ اليومي!', 'success');
+        }
+
+        // ==========================================
+        // 8. محرك تحليل الأصناف (SKUs): المخزون الآمن، الزائد، والراكد
+        // ==========================================
+        function handleSkuSheetUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            notify(`جاري قراءة وتحليل شيت الأصناف: ${file.name}...`, 'info');
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+                    if (!rows || rows.length < 2) {
+                        notify('شيت الأصناف فارغ أو لا يحتوي على بيانات صالحة.', 'error');
+                        return;
+                    }
+
+                    const skuKeywords = ['صنف', 'الصنف', 'منتج', 'المنتج', 'كود', 'رصيد', 'مخزون', 'استوك', 'كمية', 'مبيعات', 'معدل', 'تكلفة', 'سعر', 'item', 'sku', 'product', 'stock', 'qty', 'sold', 'sales', 'cost', 'rate'];
+                    let headerIdx = 0;
+                    let bestScore = -1;
+                    for (let i = 0; i < Math.min(10, rows.length); i++) {
+                        const rStr = rows[i].join(' ').toLowerCase();
+                        let sc = 0;
+                        skuKeywords.forEach(k => { if (rStr.includes(k)) sc++; });
+                        if (sc > bestScore) { bestScore = sc; headerIdx = i; }
+                    }
+
+                    const headers = rows[headerIdx].map(h => String(h || '').trim().toLowerCase());
+                    const findCol = (patterns) => headers.findIndex(h => patterns.some(p => h.includes(p)));
+
+                    const colName = findCol(['اسم الصنف', 'الصنف', 'صنف', 'المنتج', 'منتج', 'البيان', 'item', 'product', 'name', 'description']);
+                    const colCode = findCol(['كود', 'الكود', 'sku', 'code', 'barcode']);
+                    const colStock = findCol(['الرصيد', 'رصيد', 'المخزون', 'مخزون', 'الاستوك', 'استوك', 'المتاح', 'stock', 'balance', 'on hand', 'inventory']);
+                    const colSold = findCol(['المباع', 'مباع', 'كمية البيع', 'الكمية المباعة', 'المبيعات', 'مبيعات', 'المنصرف', 'sold', 'sales qty', 'out']);
+                    const colDailyRate = findCol(['معدل البيع', 'معدل السحب', 'يومي', 'daily', 'rate', 'velocity']);
+                    const colCost = findCol(['التكلفة', 'تكلفة', 'سعر الشراء', 'السعر', 'سعر', 'cost', 'price', 'unit']);
+
+                    if (colName === -1 && colCode === -1) {
+                        notify('لم يتم العثور على عمود اسم الصنف في الشيت!', 'error');
+                        return;
+                    }
+
+                    const parsedItems = [];
+                    rows.slice(headerIdx + 1).forEach((r, idx) => {
+                        if (!r || r.every(c => c === '' || c === null)) return;
+                        const nameVal = colName !== -1 ? String(r[colName] || '').trim() : String(r[colCode] || '').trim();
+                        if (!nameVal || nameVal.includes('الإجمالي') || nameVal.includes('الاجمالي')) return;
+
+                        const codeVal = colCode !== -1 ? String(r[colCode] || '').trim() : `SKU-${idx + 1}`;
+                        const stockVal = colStock !== -1 ? (parseFloat(String(r[colStock]).replace(/[^0-9.-]+/g, '')) || 0) : 0;
+                        const soldVal = colSold !== -1 ? (parseFloat(String(r[colSold]).replace(/[^0-9.-]+/g, '')) || 0) : 0;
+                        const explicitRate = colDailyRate !== -1 ? (parseFloat(String(r[colDailyRate]).replace(/[^0-9.-]+/g, '')) || 0) : 0;
+                        const costVal = colCost !== -1 ? (parseFloat(String(r[colCost]).replace(/[^0-9.-]+/g, '')) || 0) : 0;
+
+                        parsedItems.push({
+                            code: codeVal,
+                            name: nameVal,
+                            currentStock: Math.max(0, stockVal),
+                            soldQty: Math.max(0, soldVal),
+                            explicitDailyRate: Math.max(0, explicitRate),
+                            unitCost: Math.max(0, costVal)
+                        });
+                    });
+
+                    if (parsedItems.length === 0) {
+                        notify('لم يتم استخراج أي أصناف صالحة من الملف.', 'error');
+                        return;
+                    }
+
+                    AppState.skuRawItems = parsedItems;
+                    reanalyzeSkuInventory();
+                    notify(`تم تحليل ${parsedItems.length} صنف بنجاح!`, 'success');
+                } catch (err) {
+                    console.error(err);
+                    notify('حدث خطأ أثناء معالجة شيت الأصناف.', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        function loadSampleSkuData() {
+            AppState.skuRawItems = [
+                { code: 'SKU-101', name: 'صدور دجاج فيليه طازج (كجم)', currentStock: 28, soldQty: 420, explicitDailyRate: 0, unitCost: 165 },
+                { code: 'SKU-102', name: 'لحم بقري مفروم فاخر (كجم)', currentStock: 18, soldQty: 310, explicitDailyRate: 0, unitCost: 290 },
+                { code: 'SKU-103', name: 'خبز برجر بريوش (عبوة)', currentStock: 35, soldQty: 600, explicitDailyRate: 0, unitCost: 22 },
+                { code: 'SKU-104', name: 'جبنة شيدر مستوردة (كجم)', currentStock: 190, soldQty: 75, explicitDailyRate: 0, unitCost: 240 },
+                { code: 'SKU-105', name: 'زيت قلى نباتي 20 لتر', currentStock: 65, soldQty: 36, explicitDailyRate: 0, unitCost: 1150 },
+                { code: 'SKU-106', name: 'صوص باربكيو مدخن 5 كجم', currentStock: 48, soldQty: 18, explicitDailyRate: 0, unitCost: 310 },
+                { code: 'SKU-107', name: 'صلصة ترافل إيطالي فاخرة', currentStock: 32, soldQty: 0, explicitDailyRate: 0, unitCost: 480 },
+                { code: 'SKU-108', name: 'عبوات تغليف دليفري مقاس خاص', currentStock: 1400, soldQty: 15, explicitDailyRate: 0, unitCost: 6.5 },
+                { code: 'SKU-109', name: 'بطاطس نصف مقلية 2.5 كجم', currentStock: 140, soldQty: 390, explicitDailyRate: 0, unitCost: 95 },
+                { code: 'SKU-110', name: 'مشروبات غازية علب 330 مل', currentStock: 450, soldQty: 1200, explicitDailyRate: 0, unitCost: 11 }
+            ];
+            reanalyzeSkuInventory();
+            notify('تم تحميل عينة الأصناف وتحليل المخزون الآمن والراكد بنجاح!', 'success');
+        }
+
+        function reanalyzeSkuInventory() {
+            if (!AppState.skuRawItems || AppState.skuRawItems.length === 0) return;
+
+            const periodDays = Math.max(1, parseFloat(document.getElementById('sku-period-days')?.value) || 30);
+            const safetyDays = Math.max(1, parseFloat(document.getElementById('sku-safety-days')?.value) || 7);
+            const overstockDays = Math.max(safetyDays + 1, parseFloat(document.getElementById('sku-overstock-days')?.value) || 30);
+
+            AppState.skuAnalyzedItems = AppState.skuRawItems.map(item => {
+                const dailyRate = item.explicitDailyRate > 0 ? item.explicitDailyRate : (item.soldQty / periodDays);
+                const daysOfSupply = dailyRate > 0 ? (item.currentStock / dailyRate) : (item.currentStock > 0 ? 999 : 0);
+                const safetyStockQty = Math.ceil(dailyRate * safetyDays);
+                const maxIdealStockQty = Math.ceil(dailyRate * overstockDays);
+                const stockValue = item.currentStock * item.unitCost;
+
+                let status = 'OPTIMAL';
+                let varianceQty = 0;
+                let recommendation = '';
+
+                if (dailyRate <= 0.02 && item.currentStock > 0) {
+                    status = 'DEAD';
+                    varianceQty = item.currentStock;
+                    recommendation = `صنف راكد (بلا حركة) — أوقف شراءه فوراً وصرّف ${fmtNum(item.currentStock)} وحدة بعروض ترويجية.`;
+                } else if (item.currentStock < safetyStockQty) {
+                    status = 'CRITICAL';
+                    const orderQty = Math.max(1, Math.ceil((dailyRate * (safetyDays + 7)) - item.currentStock));
+                    varianceQty = -(safetyStockQty - item.currentStock);
+                    recommendation = `أولوية شراء عاجلة! الرصيد أقل من المخزون الآمن (${fmtNum(safetyStockQty)}) — اطلب ${fmtNum(orderQty)} وحدة فوراً.`;
+                } else if (daysOfSupply > overstockDays) {
+                    status = 'OVERSTOCK';
+                    varianceQty = item.currentStock - maxIdealStockQty;
+                    recommendation = `استوك زيادة يكفي ${Math.round(daysOfSupply)} يوم — جمّد الشراء وقلل المخزون بـ ${fmtNum(varianceQty)} وحدة.`;
+                } else {
+                    status = 'OPTIMAL';
+                    varianceQty = 0;
+                    recommendation = `مخزون آمن ومتوازن (يكفي ${daysOfSupply.toFixed(1)} يوم) — استمر بنفس معدل الطلب الحالي.`;
+                }
+
+                return {
+                    ...item,
+                    dailyRate,
+                    daysOfSupply,
+                    safetyStockQty,
+                    maxIdealStockQty,
+                    stockValue,
+                    status,
+                    varianceQty,
+                    recommendation
+                };
+            });
+
+            document.getElementById('sku-empty-state').classList.add('hidden');
+            document.getElementById('sku-analysis-content').classList.remove('hidden');
+
+            const criticalList = AppState.skuAnalyzedItems.filter(x => x.status === 'CRITICAL');
+            const overstockList = AppState.skuAnalyzedItems.filter(x => x.status === 'OVERSTOCK');
+            const deadList = AppState.skuAnalyzedItems.filter(x => x.status === 'DEAD');
+            const optimalList = AppState.skuAnalyzedItems.filter(x => x.status === 'OPTIMAL');
+
+            const overstockValue = overstockList.reduce((s, x) => s + (x.varianceQty * x.unitCost), 0);
+            const deadValue = deadList.reduce((s, x) => s + x.stockValue, 0);
+
+            document.getElementById('sku-summary-cards').innerHTML = `
+                <div onclick="setSkuStatusFilter('CRITICAL')" class="cursor-pointer bg-rose-50 border-2 border-rose-200 hover:border-rose-400 rounded-2xl p-4 transition">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-black text-rose-900">🔴 أصناف حرجة (تحتاج تركيز)</span>
+                        <span class="text-lg font-black text-rose-700">${criticalList.length}</span>
+                    </div>
+                    <p class="text-[11px] text-rose-800 mt-1">رصيدها أقل من حد المخزون الآمن (${safetyDays} أيام) ومعرضة للنفاد.</p>
+                </div>
+
+                <div onclick="setSkuStatusFilter('OVERSTOCK')" class="cursor-pointer bg-amber-50 border-2 border-amber-200 hover:border-amber-400 rounded-2xl p-4 transition">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-black text-amber-900">🟡 أصناف استوك زيادة</span>
+                        <span class="text-lg font-black text-amber-700">${overstockList.length}</span>
+                    </div>
+                    <p class="text-[11px] text-amber-900 mt-1">قيمة الفائض المجمد: <strong>${fmtCurr(overstockValue)}</strong> (تتجاوز ${overstockDays} يوم تغطية).</p>
+                </div>
+
+                <div onclick="setSkuStatusFilter('DEAD')" class="cursor-pointer bg-slate-100 border-2 border-slate-300 hover:border-slate-500 rounded-2xl p-4 transition">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-black text-slate-900">⚫ أصناف راكدة (بلا حركة)</span>
+                        <span class="text-lg font-black text-slate-800">${deadList.length}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-700 mt-1">سيولة مجمدة بلا بيع بقيمة: <strong>${fmtCurr(deadValue)}</strong> — تحتاج تصفية.</p>
+                </div>
+
+                <div onclick="setSkuStatusFilter('OPTIMAL')" class="cursor-pointer bg-emerald-50 border-2 border-emerald-200 hover:border-emerald-400 rounded-2xl p-4 transition">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-black text-emerald-900">🟢 أصناف متوازنة وآمنة</span>
+                        <span class="text-lg font-black text-emerald-700">${optimalList.length}</span>
+                    </div>
+                    <p class="text-[11px] text-emerald-800 mt-1">أصناف تسير بمعدل دوران صحي ومخزون آمن مثالي.</p>
+                </div>
+            `;
+
+            renderSkuTable();
+        }
+
+        function setSkuStatusFilter(status) {
+            AppState.skuStatusFilter = status;
+            document.querySelectorAll('.sku-tab-btn').forEach(btn => {
+                if (btn.getAttribute('data-filter') === status) {
+                    btn.className = 'sku-tab-btn px-3 py-1.5 rounded-xl text-xs font-black bg-navy-900 text-white shadow-sm';
+                } else {
+                    btn.className = 'sku-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50';
+                }
+            });
+            renderSkuTable();
+        }
+
+        function renderSkuTable() {
+            const tbody = document.getElementById('sku-analysis-tbody');
+            if (!tbody) return;
+
+            const query = (document.getElementById('sku-search-input')?.value || '').trim().toLowerCase();
+            const priorityOrder = { CRITICAL: 1, DEAD: 2, OVERSTOCK: 3, OPTIMAL: 4 };
+
+            const filtered = AppState.skuAnalyzedItems
+                .filter(item => AppState.skuStatusFilter === 'ALL' || item.status === AppState.skuStatusFilter)
+                .filter(item => !query || item.name.toLowerCase().includes(query) || item.code.toLowerCase().includes(query))
+                .sort((a, b) => priorityOrder[a.status] - priorityOrder[b.status] || b.stockValue - a.stockValue);
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-500 font-bold">لا توجد أصناف مطابقة للفلتر المحدد.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(item => {
+                let statusBadge = '';
+                let rowBg = 'hover:bg-slate-50';
+                if (item.status === 'CRITICAL') {
+                    statusBadge = `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-black text-[11px]">🔴 حرج / نقص مخزون</span>`;
+                    rowBg = 'bg-rose-50/30 hover:bg-rose-50/60';
+                } else if (item.status === 'OVERSTOCK') {
+                    statusBadge = `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-black text-[11px]">🟡 استوك زيادة</span>`;
+                    rowBg = 'bg-amber-50/20 hover:bg-amber-50/50';
+                } else if (item.status === 'DEAD') {
+                    statusBadge = `<span class="px-2 py-0.5 rounded bg-slate-200 text-slate-800 font-black text-[11px]">⚫ راكد بلا حركة</span>`;
+                    rowBg = 'bg-slate-100/60 hover:bg-slate-100';
+                } else {
+                    statusBadge = `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-black text-[11px]">🟢 مخزون آمن</span>`;
+                }
+
+                const varianceStr = item.varianceQty > 0
+                    ? `<span class="text-amber-800 font-black">+${fmtNum(item.varianceQty)} فائض</span>`
+                    : (item.varianceQty < 0
+                        ? `<span class="text-rose-700 font-black">${fmtNum(item.varianceQty)} عجز</span>`
+                        : `<span class="text-emerald-700 font-bold">متوازن</span>`);
+
+                const daysLabel = item.daysOfSupply >= 999 ? '∞ (بلا بيع)' : `${item.daysOfSupply.toFixed(1)} يوم`;
+
+                return `
+                    <tr class="${rowBg} transition">
+                        <td class="py-3 px-4">
+                            <div class="font-black text-navy-900">${escapeHTML(item.name)}</div>
+                            <div class="text-[10px] text-slate-400 font-bold">${escapeHTML(item.code)}</div>
+                        </td>
+                        <td class="py-3 px-4 font-black text-navy-900">${fmtNum(item.currentStock)}</td>
+                        <td class="py-3 px-4 font-bold text-slate-700">${fmtNum(item.soldQty)}</td>
+                        <td class="py-3 px-4 font-extrabold text-royal-800">${item.dailyRate.toFixed(2)} / يوم</td>
+                        <td class="py-3 px-4 font-black ${item.status === 'CRITICAL' ? 'text-rose-700' : 'text-slate-800'}">${daysLabel}</td>
+                        <td class="py-3 px-4 font-extrabold text-emerald-700">${fmtNum(item.safetyStockQty)}</td>
+                        <td class="py-3 px-4">${varianceStr}</td>
+                        <td class="py-3 px-4 font-bold text-slate-700">${fmtCurr(item.stockValue)}</td>
+                        <td class="py-3 px-4">
+                            <div class="mb-1">${statusBadge}</div>
+                            <div class="text-[11px] text-slate-600 leading-snug">${item.recommendation}</div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 9. المقارنة الزمنية، الرسوم البيانية، الجداول، والذكاء الاصطناعي
+        // ==========================================
+        function renderComparisonSection(p1, p2, isCompare) {
+            const compSec = document.getElementById('comparison-section');
+            if (!isCompare || !p2) {
+                compSec.classList.add('hidden');
+                return;
+            }
+
+            compSec.classList.remove('hidden');
+            const nameP1 = AppState.slots[1].fileName;
+            const nameP2 = AppState.slots[2].fileName;
+            document.getElementById('comp-col-p1').textContent = nameP1;
+            document.getElementById('comp-col-p2').textContent = nameP2;
+            document.getElementById('comparison-periods-label').textContent = `مقارنة تفصيلية لمعدلات النمو والاهتمام: ${nameP1} مقارنة بـ ${nameP2}`;
+
+            const compRows = [
+                { label: 'إجمالي المبيعات (الصافي)', v1: p1.totalSales, v2: p2.totalSales, isCurr: true },
+                { label: 'إجمالي عدد الفواتير', v1: p1.totalInvoices, v2: p2.totalInvoices, isCurr: false },
+                { label: 'إجمالي كمية الأصناف المباعة', v1: p1.totalItems, v2: p2.totalItems, isCurr: false },
+                { label: 'متوسط قيمة الفاتورة (AOV)', v1: p1.aov, v2: p2.aov, isCurr: true },
+                { label: 'متوسط الأصناف لكل فاتورة (UPT)', v1: p1.upt, v2: p2.upt, isCurr: false, dec: 2 },
+                { label: 'مبيعات الصالة (Dine-in)', v1: p1.dineInTotal, v2: p2.dineInTotal, isCurr: true },
+                { label: 'مبيعات الدليفري (Delivery)', v1: p1.deliveryTotal, v2: p2.deliveryTotal, isCurr: true },
+                { label: 'مبيعات التيك أواي / أخرى', v1: p1.takeawayTotal, v2: p2.takeawayTotal, isCurr: true }
+            ];
+
+            const evaluatedRows = compRows.map(r => ({ ...r, delta: calcDelta(r.v1, r.v2) }));
+
+            const growthWinners = [...evaluatedRows]
+                .filter(x => x.v2 > 0 && x.delta.pct > 0)
+                .sort((a, b) => b.delta.pct - a.delta.pct)
+                .slice(0, 3);
+
+            const attentionNeeds = [...evaluatedRows]
+                .filter(x => x.v2 > 0 && x.delta.pct < 0)
+                .sort((a, b) => a.delta.pct - b.delta.pct)
+                .slice(0, 3);
+
+            const p2CashierMap = {};
+            p2.cashierArray.forEach(c => { p2CashierMap[c.name] = c; });
+            const allCashierNames = [...new Set([...p1.cashierArray.map(c => c.name), ...p2.cashierArray.map(c => c.name)])];
+
+            const cashierCompList = allCashierNames.map(name => {
+                const c1 = p1.cashierArray.find(x => x.name === name) || { name, totalSales: 0, invoices: 0, items: 0 };
+                const c2 = p2CashierMap[name] || { name, totalSales: 0, invoices: 0, items: 0 };
+                const delta = calcDelta(c1.totalSales, c2.totalSales);
+                return { name, c1, c2, delta };
+            }).sort((a, b) => b.c1.totalSales - a.c1.totalSales);
+
+            const decliningCashiers = cashierCompList
+                .filter(x => x.c2.totalSales > 0 && x.delta.pct < -5)
+                .sort((a, b) => a.delta.pct - b.delta.pct);
+
+            const winnersHtml = growthWinners.length > 0
+                ? growthWinners.map(w => `<li class="flex items-center justify-between text-xs py-1 border-b border-emerald-200/60 last:border-0">
+                    <span class="font-extrabold text-emerald-950">${w.label}</span>
+                    <span class="font-black text-emerald-700 bg-white px-2 py-0.5 rounded border border-emerald-200">+${w.delta.pct.toFixed(1)}% ▲</span>
+                </li>`).join('')
+                : `<li class="text-xs text-emerald-800">لا توجد مؤشرات بنمو إيجابي مقارنة بالفترة السابقة.</li>`;
+
+            const attentionItems = [];
+            attentionNeeds.forEach(a => attentionItems.push({
+                title: a.label,
+                pctStr: `${a.delta.pct.toFixed(1)}% ▼`,
+                note: 'تراجع مقارنة بالفترة السابقة — يتطلب مراجعة العروض، التسعير، أو جودة الخدمة.'
+            }));
+            decliningCashiers.slice(0, 2).forEach(dc => attentionItems.push({
+                title: `أداء الموظف: ${escapeHTML(dc.name)}`,
+                pctStr: `${dc.delta.pct.toFixed(1)}% ▼`,
+                note: `انخفاض مبيعاته من ${fmtCurr(dc.c2.totalSales)} إلى ${fmtCurr(dc.c1.totalSales)} — يُنصح بالمتابعة والتدريب.`
+            }));
+
+            const attentionHtml = attentionItems.length > 0
+                ? attentionItems.slice(0, 4).map(item => `<li class="text-xs py-1.5 border-b border-rose-200/60 last:border-0">
+                    <div class="flex items-center justify-between font-extrabold text-rose-950">
+                        <span>${item.title}</span>
+                        <span class="font-black text-rose-700 bg-white px-2 py-0.5 rounded border border-rose-200">${item.pctStr}</span>
+                    </div>
+                    <p class="text-[11px] text-rose-800 mt-0.5">${item.note}</p>
+                </li>`).join('')
+                : `<li class="text-xs font-bold text-emerald-800">ممتاز! جميع المؤشرات والقنوات الرئيسية في مسار نمو أو استقرار صحي.</li>`;
+
+            document.getElementById('comparison-diagnostic-cards').innerHTML = `
+                <div class="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4">
+                    <div class="flex items-center gap-2 text-emerald-900 font-black text-xs sm:text-sm mb-2.5">
+                        <i class="fa-solid fa-arrow-trend-up text-emerald-600 text-base"></i>
+                        <span>أقوى نقاط النمو والتوسع (Growth Drivers)</span>
+                    </div>
+                    <ul class="space-y-1">${winnersHtml}</ul>
+                </div>
+                <div class="bg-rose-50/80 border border-rose-200 rounded-2xl p-4">
+                    <div class="flex items-center gap-2 text-rose-900 font-black text-xs sm:text-sm mb-2.5">
+                        <i class="fa-solid fa-triangle-exclamation text-rose-600 text-base"></i>
+                        <span>عناصر تحتاج اهتماماً وتدخلاً إدارياً (Action Required)</span>
+                    </div>
+                    <ul class="space-y-1">${attentionHtml}</ul>
+                </div>
+            `;
+
+            document.getElementById('comparison-table-body').innerHTML = evaluatedRows.map(r => {
+                const { diff, pct } = r.delta;
+                const isPos = diff >= 0;
+                const formatVal = (val) => r.isCurr ? fmtCurr(val) : (r.dec ? Number(val).toFixed(r.dec) : fmtNum(val));
+                const fmtDiff = (isPos ? '+' : '-') + (r.isCurr ? fmtCurr(Math.abs(diff)) : (r.dec ? Math.abs(diff).toFixed(r.dec) : fmtNum(Math.abs(diff))));
+
+                let priorityBadge;
+                if (pct >= 10) priorityBadge = `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">نمو قوي جداً 🚀</span>`;
+                else if (pct >= 0) priorityBadge = `<span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-extrabold">نمو / استقرار إيجابي ▲</span>`;
+                else if (pct >= -10) priorityBadge = `<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">يحتاج متابعة واهتمام ⚠️</span>`;
+                else priorityBadge = `<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-extrabold">أولوية قصوى للتدخل 🔴</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4 font-extrabold text-navy-900">${r.label}</td>
+                        <td class="py-3 px-4 font-black text-royal-800">${formatVal(r.v1)}</td>
+                        <td class="py-3 px-4 font-semibold text-slate-600">${formatVal(r.v2)}</td>
+                        <td class="py-3 px-4 font-bold ${isPos ? 'text-emerald-700' : 'text-rose-700'}">${fmtDiff}</td>
+                        <td class="py-3 px-4 font-black ${isPos ? 'text-emerald-700' : 'text-rose-700'}">${isPos ? '+' : ''}${pct.toFixed(1)}%</td>
+                        <td class="py-3 px-4">${priorityBadge}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('comparison-cashiers-body').innerHTML = cashierCompList.map(item => {
+                const { c1, c2, delta } = item;
+                const isNew = c2.totalSales === 0 && c1.totalSales > 0;
+                const isPos = delta.pct >= 0;
+                const growthLabel = isNew
+                    ? `<span class="px-2 py-0.5 rounded bg-royal-100 text-royal-800 text-xs font-extrabold">جديد</span>`
+                    : `<span class="font-black ${isPos ? 'text-emerald-700' : 'text-rose-700'}">${isPos ? '+' : ''}${delta.pct.toFixed(1)}%</span>`;
+
+                let diagBadge;
+                if (isNew || delta.pct >= 10) diagBadge = `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">أداء متصاعد ⭐</span>`;
+                else if (delta.pct >= -5) diagBadge = `<span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">مستقر</span>`;
+                else diagBadge = `<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-extrabold">يحتاج اهتمام وتوجيه</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-2.5 px-4 font-extrabold text-navy-900">${escapeHTML(item.name)}</td>
+                        <td class="py-2.5 px-4 font-black text-emerald-700">${fmtCurr(c1.totalSales)}</td>
+                        <td class="py-2.5 px-4 font-semibold text-slate-600">${fmtCurr(c2.totalSales)}</td>
+                        <td class="py-2.5 px-4 font-bold text-slate-700">${c1.invoices} / ${c2.invoices}</td>
+                        <td class="py-2.5 px-4">${growthLabel}</td>
+                        <td class="py-2.5 px-4">${diagBadge}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderCharts(p1, p2, isCompare) {
+            if (AppState.charts.hourly) AppState.charts.hourly.destroy();
+            if (AppState.charts.daily) AppState.charts.daily.destroy();
+
+            Chart.defaults.font.family = 'Cairo';
+
+            const ctxHourly = document.getElementById('hourlyChartCanvas').getContext('2d');
+            const hourLabels = p1.activeHours.map(h => fmtHourRange(h.hour).split(' - ')[0]);
+
+            AppState.charts.hourly = new Chart(ctxHourly, {
+                type: 'bar',
+                data: {
+                    labels: hourLabels,
+                    datasets: [
+                        { label: 'صالة (Dine-in)', data: p1.activeHours.map(h => h.dineInSales), backgroundColor: '#2563eb', borderRadius: 4 },
+                        { label: 'دليفري (Delivery)', data: p1.activeHours.map(h => h.deliverySales), backgroundColor: '#f59e0b', borderRadius: 4 },
+                        { label: 'تيك أواي / أخرى', data: p1.activeHours.map(h => h.takeawaySales), backgroundColor: '#10b981', borderRadius: 4 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } },
+                    scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } }
+                }
+            });
+
+            const ctxDaily = document.getElementById('dailyChartCanvas').getContext('2d');
+            const dayLabels = p1.dailyArray.map(d => `${d.dayName} (${d.dateStr.slice(5)})`);
+
+            const dailyDatasets = [
+                {
+                    label: isCompare ? 'مبيعات الفترة الحالية' : 'إجمالي المبيعات اليومية',
+                    data: p1.dailyArray.map(d => d.totalSales),
+                    borderColor: '#0f172a',
+                    backgroundColor: 'rgba(15, 23, 42, 0.08)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.35
+                }
+            ];
+
+            if (isCompare && p2 && p2.dailyArray.length > 0) {
+                dailyDatasets.push({
+                    label: 'مبيعات الفترة السابقة',
+                    data: p1.dailyArray.map((_, idx) => p2.dailyArray[idx] ? p2.dailyArray[idx].totalSales : 0),
+                    borderColor: '#f59e0b',
+                    borderDash: [6, 4],
+                    borderWidth: 2,
+                    fill: false,
+                    tension: 0.35
+                });
+            }
+
+            AppState.charts.daily = new Chart(ctxDaily, {
+                type: 'line',
+                data: { labels: dayLabels, datasets: dailyDatasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+
+        function renderTables(p1, p2, isCompare) {
+            const maxHourSales = Math.max(...p1.activeHours.map(h => h.totalSales), 1);
+            document.getElementById('hourly-matrix-body').innerHTML = p1.activeHours.map(h => {
+                const loadPct = Math.round((h.totalSales / maxHourSales) * 100);
+                let loadBadge = `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-xs">عادي (${loadPct}%)</span>`;
+                if (loadPct >= 80) loadBadge = `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-black text-xs">ذروة قصوى 🔥 (${loadPct}%)</span>`;
+                else if (loadPct >= 55) loadBadge = `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-extrabold text-xs">مرتفع ⚡ (${loadPct}%)</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4 font-extrabold text-navy-900">${fmtHourRange(h.hour)}</td>
+                        <td class="py-3 px-4 font-bold text-slate-700">${fmtNum(h.invoices)}</td>
+                        <td class="py-3 px-4 font-bold text-slate-700">${fmtNum(h.items)}</td>
+                        <td class="py-3 px-4 font-bold text-royal-800">${fmtCurr(h.dineInSales)}</td>
+                        <td class="py-3 px-4 font-bold text-amber-800">${fmtCurr(h.deliverySales)}</td>
+                        <td class="py-3 px-4 font-bold text-emerald-800">${fmtCurr(h.takeawaySales)}</td>
+                        <td class="py-3 px-4 font-black text-navy-900">${fmtCurr(h.totalSales)}</td>
+                        <td class="py-3 px-4">${loadBadge}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const compTh = document.getElementById('cashier-comp-th');
+            if (isCompare && p2) compTh.classList.remove('hidden');
+            else compTh.classList.add('hidden');
+
+            document.getElementById('cashier-ranking-body').innerHTML = p1.cashierArray.map((c, idx) => {
+                let compCell = '';
+                if (isCompare && p2) {
+                    const prevC = p2.cashierArray.find(x => x.name === c.name);
+                    if (prevC && prevC.totalSales > 0) {
+                        const { pct } = calcDelta(c.totalSales, prevC.totalSales);
+                        const isPos = pct >= 0;
+                        compCell = `<td class="py-2.5 px-3 font-black ${isPos ? 'text-emerald-700' : 'text-rose-700'}">${isPos ? '+' : ''}${pct.toFixed(1)}%</td>`;
+                    } else {
+                        compCell = `<td class="py-2.5 px-3 text-xs font-bold text-royal-700">جديد</td>`;
+                    }
+                }
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-2.5 px-3 font-black text-slate-500">${idx === 0 ? '🏆' : idx + 1}</td>
+                        <td class="py-2.5 px-3 font-extrabold text-navy-900">${escapeHTML(c.name)}</td>
+                        <td class="py-2.5 px-3 font-bold text-slate-700">${fmtNum(c.invoices)}</td>
+                        <td class="py-2.5 px-3 font-bold text-slate-700">${fmtNum(c.items)}</td>
+                        <td class="py-2.5 px-3 font-black text-emerald-700">${fmtCurr(c.totalSales)}</td>
+                        ${compCell}
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('cashier-daily-log-body').innerHTML = p1.cashierDailyArray.map(cd => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="py-2.5 px-3 font-bold text-slate-700">${cd.dateStr} (${escapeHTML(cd.dayName)})</td>
+                    <td class="py-2.5 px-3 font-extrabold text-navy-900">${escapeHTML(cd.cashier)}</td>
+                    <td class="py-2.5 px-3 font-bold text-slate-700">${fmtNum(cd.invoices)}</td>
+                    <td class="py-2.5 px-3 font-bold text-slate-700">${fmtNum(cd.items)}</td>
+                    <td class="py-2.5 px-3 font-black text-royal-800">${fmtCurr(cd.totalSales)}</td>
+                </tr>
+            `).join('');
+
+            const maxDayInvoices = Math.max(...p1.dailyArray.map(d => d.invoices), 1);
+            document.getElementById('daily-overview-body').innerHTML = p1.dailyArray.map(d => {
+                const isPeak = d.invoices >= maxDayInvoices * 0.85;
+                const badge = isPeak
+                    ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">يوم ذروة ⭐</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">اعتيادي</span>`;
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4 font-bold text-slate-800">${d.dateStr}</td>
+                        <td class="py-3 px-4 font-extrabold text-navy-900">${escapeHTML(d.dayName)}</td>
+                        <td class="py-3 px-4 font-black text-royal-800">${fmtNum(d.invoices)}</td>
+                        <td class="py-3 px-4 font-bold text-slate-700">${fmtNum(d.items)}</td>
+                        <td class="py-3 px-4 font-bold text-indigo-800">${fmtCurr(d.dineInSales)}</td>
+                        <td class="py-3 px-4 font-bold text-amber-800">${fmtCurr(d.deliverySales)}</td>
+                        <td class="py-3 px-4 font-black text-emerald-700">${fmtCurr(d.totalSales)}</td>
+                        <td class="py-3 px-4">${badge}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderWorkforceCards(p1) {
+            const sortedHours = [...p1.activeHours].sort((a, b) => b.invoices - a.invoices);
+            const top3Hours = sortedHours.slice(0, 3);
+            const peakWindowStr = top3Hours.length > 0
+                ? top3Hours.map(h => fmtHourRange(h.hour)).join(' | ')
+                : 'لا توجد ساعات مسجلة';
+
+            document.getElementById('workforce-cards').innerHTML = `
+                <div class="bg-white/10 border border-white/15 rounded-2xl p-4">
+                    <span class="text-[11px] font-bold text-gold-400 block">أوقات الذروة القصوى (تكثيف العمالة)</span>
+                    <strong class="text-sm font-black text-white block mt-1">${peakWindowStr}</strong>
+                    <p class="text-[11px] text-slate-300 mt-1">يُوصى بتواجد 100% من طاقم الكاشير والمطبخ والدليفري في هذه الساعات.</p>
+                </div>
+                <div class="bg-white/10 border border-white/15 rounded-2xl p-4">
+                    <span class="text-[11px] font-bold text-emerald-400 block">نجم المبيعات الأول (الكاشير الأعلى)</span>
+                    <strong class="text-sm font-black text-white block mt-1">${p1.topCashier ? escapeHTML(p1.topCashier.name) : '-'}</strong>
+                    <p class="text-[11px] text-slate-300 mt-1">حقق ${p1.topCashier ? fmtCurr(p1.topCashier.totalSales) : '0'} بإجمالي ${p1.topCashier ? p1.topCashier.invoices : 0} فاتورة.</p>
+                </div>
+                <div class="bg-white/10 border border-white/15 rounded-2xl p-4">
+                    <span class="text-[11px] font-bold text-sky-400 block">أعلى يوم ضغط تشغيلي</span>
+                    <strong class="text-sm font-black text-white block mt-1">${p1.topDay ? `${escapeHTML(p1.topDay.dayName)} (${p1.topDay.dateStr})` : '-'}</strong>
+                    <p class="text-[11px] text-slate-300 mt-1">سجل ${p1.topDay ? p1.topDay.invoices : 0} فاتورة و ${p1.topDay ? p1.topDay.items : 0} صنف.</p>
+                </div>
+            `;
+        }
+
+        function runExecutiveAIAnalysis() {
+            const p1 = AppState.analyticsP1;
+            const inv = AppState.inventoryMetrics;
+            if (!p1) return;
+
+            const spinner = document.getElementById('ai-spinner-box');
+            const output = document.getElementById('ai-strategic-output');
+            spinner.classList.remove('hidden');
+            output.classList.add('hidden');
+
+            setTimeout(() => {
+                spinner.classList.add('hidden');
+                output.classList.remove('hidden');
+
+                const topHours = [...p1.activeHours].sort((a, b) => b.totalSales - a.totalSales).slice(0, 3);
+                const peakHoursList = topHours.map(h => `<strong>${fmtHourRange(h.hour)}</strong> (${fmtCurr(h.totalSales)})`).join('، ');
+                const quietHours = [...p1.activeHours].sort((a, b) => a.totalSales - b.totalSales).slice(0, 2);
+                const quietHoursList = quietHours.map(h => `<strong>${fmtHourRange(h.hour)}</strong>`).join(' و ');
+
+                const stockInsight = inv
+                    ? (inv.stockVariance > 0
+                        ? `<li><strong>قرار ضبط المخزون والسيولة (50%):</strong> لديك فائض مخزني بقيمة <strong>${fmtCurr(inv.stockVariance)}</strong>. التزم بسقف شراء يومي قدره <strong>${fmtCurr(inv.liquidityCappedDailyPurchase)}</strong> لتسييل الفائض وتحقيق سيولة <strong>${fmtCurr(inv.targetCashReserveMonthly)}</strong> بنهاية الشهر.</li>`
+                        : `<li><strong>قرار ضبط المخزون والسيولة (50%):</strong> رصيد مخزونك الحالي آمن (${inv.daysOfInventory.toFixed(1)} يوم تغطية). التزم بسقف شراء يومي عند <strong>${fmtCurr(inv.liquidityCappedDailyPurchase)}</strong> لضمان تحقيق سيولة 50%.</li>`)
+                    : '';
+
+                output.innerHTML = `
+                    <div class="flex items-center gap-2 text-gold-400 font-black text-base mb-2">
+                        <i class="fa-solid fa-clipboard-check"></i>
+                        <span>الملخص التنفيذي وخطة جدولة القوى العاملة المقترحة</span>
+                    </div>
+                    <ul class="space-y-2.5 list-disc pr-5 text-xs sm:text-sm text-slate-200">
+                        <li><strong>توزيع الشيفتات وساعات الذروة:</strong> تتركز الذروة البيعية القصوى في الساعات: ${peakHoursList || 'غير محدد'}. يُوصى ببدء الشيفت المسائي قبل ساعة الذروة بـ 45 دقيقة لتجهيز خطوط التحضير.</li>
+                        <li><strong>توزيع القنوات (صالة مقابل دليفري):</strong> تبلغ ذروة الصالة في <strong>${p1.peakDineIn ? fmtHourRange(p1.peakDineIn.hour) : '-'}</strong>، بينما تصل ذروة الدليفري إلى أقصاها في <strong>${p1.peakDelivery ? fmtHourRange(p1.peakDelivery.hour) : '-'}</strong>؛ لذا يجب زيادة طياري التوصيل في هذه الفترة تحديداً.</li>
+                        <li><strong>إدارة ساعات الهدوء:</strong> تُعد الساعات ${quietHoursList || '-'} هي الأقل ضغطاً؛ يُفضل جدولة استراحات الموظفين، جرد المخزون اليومي، واستلام البضائع خلالها.</li>
+                        ${stockInsight}
+                    </ul>
+                `;
+            }, 350);
+        }
+
+        // ==========================================
+        // 10. محرك التحليل الشامل لجميع الأعمدة والأعمدة المخصصة
+        // ==========================================
+        function runUniversalColumnProfiler() {
+            const slot = AppState.slots[1];
+            if (!slot || !Array.isArray(slot.headers)) return;
+
+            const allRecords = [];
+            AppState.filteredInvoicesP1.forEach(inv => {
+                if (Array.isArray(inv.rawRecords)) {
+                    inv.rawRecords.forEach(r => allRecords.push({ record: r, invTotal: inv.totalAmount, invQty: inv.itemsCount }));
+                }
+            });
+
+            const totalRows = Math.max(allRecords.length, 1);
+            const profiles = slot.headers.map((colName, idx) => {
+                let nonEmptyCount = 0;
+                let numericCount = 0;
+                let numericSum = 0;
+                let numericMax = -Infinity;
+                const freqMap = {};
+
+                allRecords.forEach(({ record }) => {
+                    const rawVal = record[colName];
+                    const strVal = rawVal !== undefined && rawVal !== null ? String(rawVal).trim() : '';
+                    if (strVal !== '') {
+                        nonEmptyCount++;
+                        freqMap[strVal] = (freqMap[strVal] || 0) + 1;
+                        const cleanedNum = strVal.replace(/[^0-9.-]+/g, '');
+                        if (cleanedNum !== '' && !isNaN(Number(cleanedNum)) && !strVal.includes('-') && !strVal.includes(':')) {
+                            numericCount++;
+                            const num = Number(cleanedNum);
+                            numericSum += num;
+                            if (num > numericMax) numericMax = num;
+                        }
+                    }
+                });
+
+                const completeness = Math.round((nonEmptyCount / totalRows) * 100);
+                const uniqueValues = Object.keys(freqMap).length;
+                const isNumeric = nonEmptyCount > 0 && (numericCount / nonEmptyCount) >= 0.85 && uniqueValues > 5;
+                const topEntry = Object.entries(freqMap).sort((a, b) => b[1] - a[1])[0];
+
+                let summaryText = '-';
+                if (isNumeric) {
+                    const avg = numericCount > 0 ? numericSum / numericCount : 0;
+                    summaryText = `المجموع: ${fmtNum(numericSum)} | المتوسط: ${fmtNum(avg)} | الأعلى: ${fmtNum(numericMax === -Infinity ? 0 : numericMax)}`;
+                } else if (topEntry) {
+                    summaryText = `الأكثر تكراراً: "${topEntry[0]}" (${fmtNum(topEntry[1])} مرة)`;
+                }
+
+                return {
+                    index: idx,
+                    name: colName,
+                    isNumeric,
+                    completeness,
+                    uniqueValues,
+                    summaryText,
+                    topEntry
+                };
+            });
+
+            AppState.columnProfiles = profiles;
+            document.getElementById('total-columns-badge').textContent = `${profiles.length} عمود مكتشف`;
+
+            document.getElementById('custom-columns-selector-box').innerHTML = profiles.map(p => {
+                const isSelected = AppState.selectedCustomColumns.has(p.name);
+                return `
+                    <button onclick="toggleCustomColumn('${escapeAttr(p.name)}')"
+                        class="px-3 py-1.5 rounded-xl text-xs font-extrabold border transition flex items-center gap-1.5 ${isSelected ? 'bg-royal-600 text-white border-royal-700 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:border-royal-500'}">
+                        <i class="fa-solid ${isSelected ? 'fa-square-check' : 'fa-square text-slate-300'}"></i>
+                        <span>${escapeHTML(p.name)}</span>
+                    </button>
+                `;
+            }).join('');
+
+            document.getElementById('all-columns-audit-body').innerHTML = profiles.map((p, i) => {
+                const isSelected = AppState.selectedCustomColumns.has(p.name);
+                const typeBadge = p.isNumeric
+                    ? `<span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 text-xs font-bold">رقمي / مالي</span>`
+                    : `<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-xs font-bold">تصنيفي / نصي</span>`;
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-2.5 px-4 font-bold text-slate-500">${i + 1}</td>
+                        <td class="py-2.5 px-4 font-black text-navy-900">${escapeHTML(p.name)}</td>
+                        <td class="py-2.5 px-4">${typeBadge}</td>
+                        <td class="py-2.5 px-4 font-bold text-emerald-700">${p.completeness}%</td>
+                        <td class="py-2.5 px-4 font-bold text-slate-700">${fmtNum(p.uniqueValues)}</td>
+                        <td class="py-2.5 px-4 text-xs font-semibold text-slate-700">${escapeHTML(p.summaryText)}</td>
+                        <td class="py-2.5 px-4 no-print">
+                            <button onclick="toggleCustomColumn('${escapeAttr(p.name)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${isSelected ? 'bg-rose-100 text-rose-800' : 'bg-royal-100 text-royal-800'}">
+                                ${isSelected ? 'إخفاء التحليل' : 'تحليل العمود'}
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            renderSelectedCustomColumnsReports();
+        }
+
+        function toggleCustomColumn(colName) {
+            if (AppState.selectedCustomColumns.has(colName)) {
+                AppState.selectedCustomColumns.delete(colName);
+            } else {
+                AppState.selectedCustomColumns.add(colName);
+            }
+            runUniversalColumnProfiler();
+        }
+
+        function selectAllCustomColumns(selectAll) {
+            AppState.selectedCustomColumns.clear();
+            if (selectAll) {
+                AppState.columnProfiles.forEach(p => AppState.selectedCustomColumns.add(p.name));
+            }
+            runUniversalColumnProfiler();
+        }
+
+        function renderSelectedCustomColumnsReports() {
+            const selectedArr = Array.from(AppState.selectedCustomColumns);
+            document.getElementById('selected-cols-count').textContent = `${selectedArr.length} أعمدة محددة`;
+            const grid = document.getElementById('custom-columns-reports-grid');
+
+            if (selectedArr.length === 0) {
+                grid.innerHTML = `<div class="col-span-full bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-6 text-center text-xs font-bold text-slate-500">اختر أي عمود من القائمة بالأعلى لعرض تحليله التفصيلي فوراً.</div>`;
+                return;
+            }
+
+            grid.innerHTML = selectedArr.map(colName => {
+                const breakdown = computeColumnBreakdown(colName);
+                const topRows = breakdown.rows.slice(0, 10);
+
+                return `
+                    <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/40">
+                        <div class="flex items-center justify-between border-b border-slate-200 pb-2.5 mb-3">
+                            <h5 class="font-black text-navy-900 text-sm flex items-center gap-2">
+                                <i class="fa-solid fa-chart-pie text-royal-600"></i>
+                                <span>تحليل بُعد: ${escapeHTML(colName)}</span>
+                            </h5>
+                            <span class="text-[11px] font-bold bg-white border border-slate-200 px-2 py-0.5 rounded-md text-slate-600">${breakdown.rows.length} قيمة فريدة</span>
+                        </div>
+                        <div class="overflow-x-auto max-h-64">
+                            <table class="w-full text-right border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-100 text-[11px] font-extrabold text-slate-700 border-b border-slate-200">
+                                        <th class="py-2 px-3">القيمة</th>
+                                        <th class="py-2 px-3">الفواتير</th>
+                                        <th class="py-2 px-3">المبيعات</th>
+                                        <th class="py-2 px-3">المساهمة %</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 text-xs">
+                                    ${topRows.map(r => `
+                                        <tr class="hover:bg-white">
+                                            <td class="py-2 px-3 font-extrabold text-navy-900">${escapeHTML(r.label)}</td>
+                                            <td class="py-2 px-3 font-bold text-slate-700">${fmtNum(r.invoices)}</td>
+                                            <td class="py-2 px-3 font-black text-emerald-700">${fmtCurr(r.sales)}</td>
+                                            <td class="py-2 px-3 font-bold text-royal-800">${r.share.toFixed(1)}%</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function computeColumnBreakdown(colName) {
+            const groupMap = {};
+            let grandSales = 0;
+
+            AppState.filteredInvoicesP1.forEach(inv => {
+                const firstRec = inv.rawRecords && inv.rawRecords[0] ? inv.rawRecords[0] : {};
+                const val = (firstRec[colName] !== undefined && firstRec[colName] !== '') ? String(firstRec[colName]) : 'غير محدد';
+                if (!groupMap[val]) {
+                    groupMap[val] = { label: val, invoices: 0, items: 0, sales: 0 };
+                }
+                groupMap[val].invoices++;
+                groupMap[val].items += inv.itemsCount;
+                groupMap[val].sales += inv.totalAmount;
+                grandSales += inv.totalAmount;
+            });
+
+            const rows = Object.values(groupMap)
+                .sort((a, b) => b.sales - a.sales)
+                .map(r => ({
+                    ...r,
+                    share: grandSales > 0 ? (r.sales / grandSales) * 100 : 0
+                }));
+
+            return { rows, grandSales };
+        }
+
+        // ==========================================
+        // 11. التصدير التنفيذي المتكامل (Excel & PDF)
+        // ==========================================
+        function exportEnterpriseExcel() {
+            const p1 = AppState.analyticsP1;
+            if (!p1) {
+                notify('لا توجد بيانات جاهزة للتصدير.', 'warning');
+                return;
+            }
+
+            try {
+                const wb = XLSX.utils.book_new();
+                const inv = AppState.inventoryMetrics;
+
+                // 1. ورقة الملخص التنفيذي والمخزون والسيولة
+                const summaryData = [
+                    ['البند / المؤشر', 'القيمة'],
+                    ['إجمالي المبيعات (الصافي)', p1.totalSales],
+                    ['إجمالي الفواتير', p1.totalInvoices],
+                    ['إجمالي الأصناف المباعة', p1.totalItems],
+                    ['متوسط قيمة الفاتورة (AOV)', Number(p1.aov.toFixed(2))],
+                    ['متوسط الأصناف لكل فاتورة (UPT)', Number(p1.upt.toFixed(2))],
+                    ['مبيعات الصالة', p1.dineInTotal],
+                    ['مبيعات الدليفري', p1.deliveryTotal],
+                    ['مبيعات التيك أواي', p1.takeawayTotal]
+                ];
+
+                if (inv) {
+                    summaryData.push(
+                        ['--- مؤشرات المخزون والسيولة ---', '---'],
+                        ['قيمة الاستوك الحالي بالمخزن', inv.currentStock],
+                        ['متوسط البيع اليومي', Number(inv.dailyAvgSales.toFixed(2))],
+                        ['الربحية المحققة', Number(inv.realizedGrossProfit.toFixed(2))],
+                        ['أيام تغطية المخزون (DOH)', Number(inv.daysOfInventory.toFixed(1))],
+                        ['المخزون المثالي الآمن', Number(inv.idealStockValue.toFixed(2))],
+                        ['الفائض / العجز في المخزون', Number(inv.stockVariance.toFixed(2))],
+                        ['سقف الشراء اليومي المقترح', Number(inv.liquidityCappedDailyPurchase.toFixed(2))],
+                        ['السيولة النقدية المستهدفة شهرياً', Number(inv.targetCashReserveMonthly.toFixed(2))]
+                    );
+                }
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryData), 'الملخص_والمخزون');
+
+                // 2. ورقة تحليل الأصناف (SKUs) إذا كانت متوفرة
+                if (AppState.skuAnalyzedItems && AppState.skuAnalyzedItems.length > 0) {
+                    const skuRows = [
+                        ['كود الصنف', 'اسم الصنف', 'الرصيد الحالي', 'الكمية المباعة', 'معدل البيع اليومي', 'أيام التغطية', 'المخزون الآمن', 'الفائض/العجز', 'قيمة المخزون', 'الحالة والتوصية'],
+                        ...AppState.skuAnalyzedItems.map(item => [
+                            item.code, item.name, item.currentStock, item.soldQty, Number(item.dailyRate.toFixed(2)),
+                            item.daysOfSupply >= 999 ? 'بلا بيع' : Number(item.daysOfSupply.toFixed(1)),
+                            item.safetyStockQty, item.varianceQty, item.stockValue, item.recommendation
+                        ])
+                    ];
+                    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(skuRows), 'تحليل_الاصناف_SKUs');
+                }
+
+                // 3. ورقة الأداء اليومي
+                const dailyRows = [
+                    ['التاريخ', 'اليوم', 'عدد الفواتير', 'الأصناف', 'مبيعات الصالة', 'مبيعات الدليفري', 'إجمالي المبيعات'],
+                    ...p1.dailyArray.map(d => [d.dateStr, d.dayName, d.invoices, d.items, d.dineInSales, d.deliverySales, d.totalSales])
+                ];
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(dailyRows), 'الأداء_اليومي');
+
+                // 4. ورقة التحليل الساعي
+                const hourlyRows = [
+                    ['الساعة', 'عدد الفواتير', 'الأصناف', 'مبيعات الصالة', 'مبيعات الدليفري', 'تيك أواي', 'إجمالي الإيراد'],
+                    ...p1.activeHours.map(h => [fmtHourRange(h.hour), h.invoices, h.items, h.dineInSales, h.deliverySales, h.takeawaySales, h.totalSales])
+                ];
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(hourlyRows), 'تحليل_الساعات');
+
+                // 5. ورقة الموظفين
+                const cashierRows = [
+                    ['الموظف', 'عدد الفواتير', 'الأصناف', 'إجمالي المبيعات'],
+                    ...p1.cashierArray.map(c => [c.name, c.invoices, c.items, c.totalSales])
+                ];
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cashierRows), 'أداء_الموظفين');
+
+                // 6. أوراق الأعمدة المخصصة
+                AppState.selectedCustomColumns.forEach((colName, idx) => {
+                    const bd = computeColumnBreakdown(colName);
+                    const colSheetData = [
+                        [colName, 'عدد الفواتير', 'الأصناف', 'إجمالي المبيعات', 'نسبة المساهمة %'],
+                        ...bd.rows.map(r => [r.label, r.invoices, r.items, r.sales, Number(r.share.toFixed(2))])
+                    ];
+                    const safeSheetName = `بعد_${idx + 1}_${colName.replace(/[\\/?*[\]:]/g, '').slice(0, 20)}`;
+                    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(colSheetData), safeSheetName);
+                });
+
+                const fileName = `Enterprise_BI_Report_${new Date().toISOString().slice(0, 10)}.xlsx`;
+                XLSX.writeFile(wb, fileName);
+                notify('تم تصدير تقرير Excel الشامل بجميع الأوراق بنجاح!', 'success');
+            } catch (err) {
+                console.error(err);
+                notify('حدث خطأ أثناء تصدير ملف Excel.', 'error');
+            }
+        }
+
+        function exportEnterprisePDF() {
+            const element = document.getElementById('printable-executive-report');
+            if (!element) return;
+
+            notify('جاري تجهيز ملف PDF التنفيذي للتحميل...', 'info');
+            const opt = {
+                margin: [8, 8, 8, 8],
+                filename: `Executive_BI_Report_${new Date().toISOString().slice(0, 10)}.pdf`,
+                image: { type: 'jpeg', quality: 0.96 },
+                html2canvas: { scale: 2, useCORS: true, logging: false },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+            };
+
+            html2pdf().set(opt).from(element).save()
+                .then(() => notify('تم تصدير التقرير بصيغة PDF بنجاح!', 'success'))
+                .catch(() => window.print());
+        }
+    </script>
+</body>
+</html>
